@@ -75,8 +75,8 @@ export interface RunOptions {
   dir?: string;
   /** What earlier runs remembered; empty on the first run. */
   memory?: Memory;
-  /** Read emails again even if an earlier run already did. */
-  reread?: boolean;
+  /** Forget everything remembered and read the last month again, as on a first run. */
+  startOver?: boolean;
 }
 
 /**
@@ -89,14 +89,14 @@ export async function runDigest(
   opts: RunOptions = {},
 ): Promise<{ record: DigestRecord; memory: Memory }> {
   const tz = cfg.family.timeZone;
-  const before = opts.memory ?? emptyMemory();
+  const before = opts.startOver ? emptyMemory() : (opts.memory ?? emptyMemory());
   const asked = Math.max(1, opts.days ?? 1);
   const firstRun = before.processed.length === 0;
   const days = firstRun ? Math.max(asked, FIRST_RUN_DAYS) : asked;
 
   const loaded = await loadMessages(cfg, windowFor(digestDate, days, tz), opts.dir);
   const seen = new Set(before.processed);
-  const messages = opts.reread ? loaded.messages : loaded.messages.filter((m) => !seen.has(m.id));
+  const messages = loaded.messages.filter((m) => !seen.has(m.id));
   const notes = [...loaded.notes];
   if (days > asked) notes.unshift(`First run: read the last ${days} days to build up memory.`);
   const skipped = loaded.messages.length - messages.length;

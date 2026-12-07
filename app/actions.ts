@@ -33,9 +33,9 @@ export async function runNow(_prev: string | null, form: FormData): Promise<stri
   const requested = String(form.get("date") ?? "");
   const date = isIsoDate(requested) ? requested : localDate(new Date(), cfg.family.timeZone);
   const days = Math.min(31, Math.max(1, Number(form.get("days")) || 1));
-  const reread = form.get("reread") === "on";
+  const startOver = form.get("startOver") === "on";
   try {
-    await runAndSave(cfg, date, { days, reread });
+    await runAndSave(cfg, date, { days, startOver });
   } catch (e) {
     console.error("Run now failed:", e);
     return e instanceof Error ? e.message : String(e);

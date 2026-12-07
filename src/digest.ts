@@ -84,7 +84,7 @@ export function renderDigest(input: DigestInput): string {
   if (x.needs_confirmation.length) {
     out.push("", "NEEDS YOUR ANSWER (not scheduled)");
     for (const c of x.needs_confirmation) {
-      out.push(`- ${who(c.child)}${c.question}`, `    "${c.quote}" (${cite(c.source)})`);
+      out.push(`- ${who(c.child)}${c.question}${c.link ? ` ${c.link}` : ""}`, `    "${c.quote}" (${cite(c.source)})`);
     }
   }
 

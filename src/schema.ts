@@ -89,6 +89,11 @@ export const NeedsConfirmation = z.object({
     .describe("What the parent must clarify, phrased as a question, e.g. 'Which Friday is the cake sale?'"),
   why: z.string().describe("What is ambiguous or missing."),
   child: z.string().nullable(),
+  link: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("A web address from the message that the parent needs to act on this, copied exactly. null if none."),
   source: SourceRef,
   quote: z.string(),
 });

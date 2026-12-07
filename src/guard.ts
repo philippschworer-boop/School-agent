@@ -29,12 +29,6 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
     return !sent || date >= addDays(localDate(sent.sentAt, timeZone), -1);
   };
 
-  const confirmations: NeedsConfirmation[] = raw.needs_confirmation.filter((c) => known(c.source, "question"));
-  const askAbout = (source: string, quote: string, child: string | null, question: string, why: string) => {
-    if (confirmations.some((c) => c.source === source && norm(c.quote) === norm(quote))) return;
-    confirmations.push({ question, why, child, source, quote });
-  };
-
   // A link must appear in the email it cites: never show an address the model made up.
   const checkLink = <T extends { link?: string | null; source: string }>(item: T, what: string) => {
     if (!item.link) return;
@@ -43,6 +37,17 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
       notes.push(`Removed a link on ${what}: not found in its email.`);
       item.link = null;
     }
+  };
+
+  const confirmations: NeedsConfirmation[] = raw.needs_confirmation.filter((c) => known(c.source, "question")).map((c) => ({ ...c }));
+  for (const c of confirmations) checkLink(c, "a question");
+  const askAbout = (source: string, quote: string, child: string | null, question: string, why: string, link?: string | null) => {
+    const same = confirmations.find((c) => c.source === source && norm(c.quote) === norm(quote));
+    if (same) {
+      if (!same.link && link) same.link = link;
+      return;
+    }
+    confirmations.push({ question, why, child, source, quote, link: link ?? null });
   };
 
   const seenPrep = new Set<string>();
@@ -54,7 +59,7 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
       p.due_date = null;
       p.due_time = null;
       p.date_certainty = "unclear";
-      askAbout(p.source, p.quote, p.child, `When is "${p.what}" needed?`, "The message does not give a clear date.");
+      askAbout(p.source, p.quote, p.child, `When is "${p.what}" needed?`, "The message does not give a clear date.", p.link);
     }
     const key = `${norm(p.child ?? "")}|${norm(p.what)}|${p.due_date}`;
     if (seenPrep.has(key)) return false;
@@ -69,7 +74,7 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
     // Ambiguous items are surfaced, never scheduled.
     if (c.date === null || c.date_certainty === "unclear" || !plausible(c.date, c.source)) {
       notes.push(`Moved "${c.topic}" from calendar to questions: no reliable date.`);
-      askAbout(c.source, c.quote, c.child, `What date is "${c.topic}"?`, "The message does not give a clear date.");
+      askAbout(c.source, c.quote, c.child, `What date is "${c.topic}"?`, "The message does not give a clear date.", c.link);
       return false;
     }
     if (c.all_day) {

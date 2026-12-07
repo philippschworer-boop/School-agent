@@ -537,3 +537,19 @@ test("links: kept from HTML emails, and only links that are really in the email 
   assert.equal(extraction.prep[1].link, null);
   assert.ok(notes.some((n) => n.includes("not found in its email")));
 });
+
+test("start over forgets memory and reads a month back", async () => {
+  const { runDigest } = await import("../src/pipeline.ts");
+  const { remember, emptyMemory } = await import("../src/memory.ts");
+  const { loadConfig } = await import("../src/config.ts");
+  const { mkdtemp } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const ms = await load();
+  const { extraction } = guard(sampleExtraction(ms), ms, TZ);
+  const memory = remember(emptyMemory(), extraction, ms, new Date(`${DAY}T18:00:00Z`));
+  const cfg = loadConfig({ TIMEZONE: TZ, LLM_BACKEND: "api" });
+  const { record, memory: next } = await runDigest(cfg, DAY, { dir: await mkdtemp(`${tmpdir()}/sa-`), memory, days: 3, startOver: true });
+  assert.ok(record.notes[0].includes("last 31 days"));
+  assert.equal(next.prep.length, 0);
+  assert.equal(next.processed.length, 0);
+});

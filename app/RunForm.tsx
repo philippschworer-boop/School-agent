@@ -16,7 +16,7 @@ export function RunForm({ date }: { date: string }) {
         <option value="31">Last 31 days</option>
       </select>
       <label className="reread">
-        <input type="checkbox" name="reread" /> Read already-seen emails again
+        <input type="checkbox" name="startOver" /> Start over: forget everything and re-read the last month
       </label>
       <button disabled={pending}>{pending ? "Reading mail… (up to a minute)" : "Run now"}</button>
       {error && <p className="error">{error}</p>}

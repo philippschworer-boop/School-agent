@@ -54,6 +54,7 @@ export function DigestView({ record }: { record: DigestRecord }) {
   const links = [
     ...x.prep.filter((p) => p.link).map((p) => ({ link: p.link!, text: p.what, date: p.due_date, child: p.child })),
     ...x.calendar.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.topic, date: c.date, child: c.child })),
+    ...x.needs_confirmation.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.question, date: null, child: c.child })),
   ].filter((l, i, all) => all.findIndex((o) => o.link === l.link) === i);
   const plan = record.calendarPlan.map(planLabel).filter((l): l is string => l !== null);
 
@@ -121,6 +122,14 @@ export function DigestView({ record }: { record: DigestRecord }) {
               <li key={i}>
                 {c.child ? <strong>{c.child}: </strong> : null}
                 {c.question}
+                {c.link ? (
+                  <>
+                    {" "}
+                    <a href={c.link} target="_blank" rel="noopener noreferrer">
+                      Open link
+                    </a>
+                  </>
+                ) : null}
                 <div className="quote">
                   “{c.quote}” · {sourceTitle.get(c.source) ?? "message"}
                 </div>

@@ -23,7 +23,7 @@ Checklist (prep):
 - If something applies to one child, name them; use the child list below to map class names, years and teachers to children. If it applies to every child, use null.
 
 Links:
-- When a message points the parent to a web page to act on (a shared document to write in, a sign-up sheet, a form, a payment page), copy that address exactly into "link" on the item it belongs to, and make the item say what to do there, e.g. "Write what you will bring for the Christmas breakfast in the shared doc". Never make up or shorten an address.
+- When a message points the parent to a web page to act on (a shared document to write in, a sign-up sheet, a form, a payment page), copy that address exactly into "link" on the item it belongs to (a to-do, an event or a question), and make the item say what to do there, e.g. "Write what you will bring for the Christmas breakfast in the shared doc". Never make up or shorten an address. If the address is not written out in the message, leave link null.
 
 Calendar:
 - Propose an entry for every dated thing that makes a school day different from a normal one: trips and outings (a park visit, a museum, a walk in the woods), dress-up days, sports or swimming days, items to return on a date, form and payment deadlines, performances, closures, early finishes. Weekly or fortnightly plans from the teacher are a common source: add each dated activity in them.
