@@ -11,6 +11,8 @@ export interface DigestInput {
   calendarPlan: PlanStep[];
   /** How far ahead "Coming up" looks, in days. */
   horizonDays?: number;
+  /** Emails read in this run, when `messages` also holds remembered ones. */
+  readCount?: number;
 }
 
 const VERB: Record<PrepItem["category"], string> = {
@@ -59,13 +61,20 @@ export function renderDigest(input: DigestInput): string {
   };
 
   const out: string[] = [];
-  const n = input.messages.length;
-  out.push(`School digest for ${pretty(digestDate)} (${n} message${n === 1 ? "" : "s"})`);
+  const n = input.readCount ?? input.messages.length;
+  out.push(`School digest for ${pretty(digestDate)} (${n} new message${n === 1 ? "" : "s"})`);
 
   // 1. Tomorrow
   const tomorrowItems = x.prep.filter((p) => p.due_date === tomorrow);
+  const tomorrowEvents = x.calendar.filter((c) => c.date === tomorrow);
   out.push("", `TOMORROW, ${pretty(tomorrow).toUpperCase()}`);
-  if (tomorrowItems.length === 0) out.push("Nothing extra to prepare.");
+  for (const c of tomorrowEvents) {
+    const time = c.all_day ? "" : ` ${c.start_time}${c.end_time ? `-${c.end_time}` : ""}`;
+    out.push(`* ${who(c.child)}${c.topic}${time}${c.location ? `, ${c.location}` : ""}${c.notes ? `: ${c.notes}` : ""}`);
+  }
+  if (tomorrowItems.length === 0) {
+    out.push(tomorrowEvents.length ? "Nothing extra to bring or do." : "Nothing special planned and nothing extra to prepare.");
+  }
   for (const [child, items] of byChild(tomorrowItems)) {
     out.push(`${child}:`);
     for (const p of items) out.push(`  ${prepLine(p)}`);

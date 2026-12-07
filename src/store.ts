@@ -1,61 +1,89 @@
-// Digests are kept as JSON, one per day: digests/YYYY-MM-DD.json
+// Digests are kept as JSON, one per day, plus one memory file.
 // On Vercel: a private Vercel Blob store connected to the project.
 // Locally, without a Blob token: the .data/ folder.
+//
+// Blob reads are cached for up to a minute, so an overwritten file can be
+// served stale. Every save therefore writes a new file named by time, and
+// reads pick the newest one from list(), which is not cached.
 
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { get, list, put } from "@vercel/blob";
+import { del, get, list, put } from "@vercel/blob";
+import { emptyMemory, type Memory } from "./memory.ts";
 import type { DigestRecord } from "./pipeline.ts";
 
-const PREFIX = "digests/";
-const LOCAL_DIR = join(process.cwd(), ".data", "digests");
-const path = (date: string) => `${PREFIX}${date}.json`;
+const DIGESTS = "digests/";
+const MEMORY = "memory/";
+const LOCAL = join(process.cwd(), ".data");
 const useBlob = () => Boolean(process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+/** How many old versions of a file to keep behind the newest. */
+const KEEP = 3;
 
-export async function saveDigest(record: DigestRecord): Promise<void> {
-  const body = JSON.stringify(record);
+async function writeVersion(prefix: string, body: string): Promise<void> {
   if (!useBlob()) {
-    await mkdir(LOCAL_DIR, { recursive: true });
-    await writeFile(join(LOCAL_DIR, `${record.digestDate}.json`), body);
+    await mkdir(join(LOCAL, prefix), { recursive: true });
+    await writeFile(join(LOCAL, prefix, `${stamp()}.json`), body);
     return;
   }
-  await put(path(record.digestDate), body, {
+  await put(`${prefix}${stamp()}.json`, body, {
     access: "private",
-    allowOverwrite: true,
     addRandomSuffix: false,
     contentType: "application/json",
-    cacheControlMaxAge: 60,
   });
+  // Tidy up older versions; a failure here loses nothing.
+  const { blobs } = await list({ prefix, limit: 1000 });
+  const old = blobs.map((b) => b.pathname).sort().reverse().slice(KEEP + 1);
+  if (old.length) await del(old).catch(() => undefined);
+}
+
+async function readLatest<T>(prefix: string, legacy?: string): Promise<T | null> {
+  if (!useBlob()) {
+    const names = (await readdir(join(LOCAL, prefix)).catch(() => [] as string[])).filter((n) => n.endsWith(".json")).sort();
+    const last = names.at(-1);
+    if (last) return JSON.parse(await readFile(join(LOCAL, prefix, last), "utf8")) as T;
+    if (!legacy) return null;
+    return readFile(join(LOCAL, legacy), "utf8").then((t) => JSON.parse(t) as T, () => null);
+  }
+  const { blobs } = await list({ prefix, limit: 1000 });
+  const newest = blobs.map((b) => b.pathname).sort().at(-1) ?? legacy;
+  if (!newest) return null;
+  const res = await get(newest, { access: "private" }).catch(() => null);
+  if (!res || res.statusCode !== 200) return null;
+  return JSON.parse(await new Response(res.stream).text()) as T;
+}
+
+export async function saveDigest(record: DigestRecord): Promise<void> {
+  await writeVersion(`${DIGESTS}${record.digestDate}/`, JSON.stringify(record));
 }
 
 export async function loadDigest(date: string): Promise<DigestRecord | null> {
   if (!isDate(date)) return null;
-  if (!useBlob()) {
-    try {
-      return JSON.parse(await readFile(join(LOCAL_DIR, `${date}.json`), "utf8"));
-    } catch {
-      return null;
-    }
-  }
-  const res = await get(path(date), { access: "private" });
-  if (!res || res.statusCode !== 200) return null;
-  return JSON.parse(await new Response(res.stream).text()) as DigestRecord;
+  // Digests saved before versioning live at digests/<date>.json.
+  return readLatest<DigestRecord>(`${DIGESTS}${date}/`, `${DIGESTS}${date}.json`);
 }
 
 /** Dates with a stored digest, newest first. */
 export async function listDigestDates(limit = 60): Promise<string[]> {
   let names: string[];
   if (!useBlob()) {
-    names = await readdir(LOCAL_DIR).catch(() => []);
+    names = await readdir(join(LOCAL, DIGESTS)).catch(() => []);
   } else {
-    const { blobs } = await list({ prefix: PREFIX, limit: 1000 });
-    names = blobs.map((b) => b.pathname.slice(PREFIX.length));
+    const { blobs } = await list({ prefix: DIGESTS, limit: 1000 });
+    names = blobs.map((b) => b.pathname.slice(DIGESTS.length));
   }
-  return names
-    .map((n) => n.replace(/\.json$/, ""))
+  return [...new Set(names.map((n) => n.split("/")[0].replace(/\.json$/, "")))]
     .filter(isDate)
     .sort()
     .reverse()
     .slice(0, limit);
+}
+
+export async function loadMemory(): Promise<Memory> {
+  return (await readLatest<Memory>(MEMORY)) ?? emptyMemory();
+}
+
+export async function saveMemory(memory: Memory): Promise<void> {
+  await writeVersion(MEMORY, JSON.stringify(memory));
 }

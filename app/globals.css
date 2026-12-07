@@ -103,3 +103,5 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size
 
 .login { max-width: 360px; margin: 18vh auto 0; padding: 0 16px; }
 .login form { display: flex; flex-direction: column; gap: 10px; }
+
+label.reread { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 0.9em; }

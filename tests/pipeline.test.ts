@@ -224,7 +224,7 @@ test("buildDigest renders tomorrow, questions, coming up, today and a dry-run ca
 test("no messages means no model call", async () => {
   const client = { beta: { messages: { parse: async () => assert.fail("should not call the model") } } } as any;
   const d = await buildDigest(DAY, family, [], { client });
-  assert.match(d.text, /Nothing extra to prepare/);
+  assert.match(d.text, /Nothing special planned and nothing extra to prepare/);
 });
 
 test("model refusal surfaces as an error, not an empty digest", async () => {
@@ -413,4 +413,87 @@ test("gemini: retries a busy model, then falls back to the next one", async () =
     gem.extractWithGemini("S", "U", { sleep: async () => {}, client: { models: { generateContent: async () => { throw Object.assign(new Error("bad key"), { status: 400 }); } } } }),
     /bad key/,
   );
+});
+
+// ---------- memory ----------
+
+test("memory keeps future items across runs, drops past ones, and newer emails win", async () => {
+  const { remember, prune, emptyMemory, digestView } = await import("../src/memory.ts");
+  const ms = await load();
+  const { extraction } = guard(sampleExtraction(ms), ms, TZ);
+  const now = new Date(`${DAY}T18:00:00Z`);
+  const m1 = prune(remember(emptyMemory(), extraction, ms, now), DAY, TZ);
+  assert.equal(m1.processed.length, ms.length);
+  assert.ok(m1.prep.some((p) => p.what === "Sign and return trip consent slip"));
+  assert.ok(m1.calendar.length > 0);
+
+  // A later email moves the time of the same trip; the newer one replaces it.
+  const trip = m1.calendar.find((c) => c.date)!;
+  const later = { id: "m_later", kind: "email" as const, sentAt: "2026-12-08T08:00:00Z", from: "office@oakfield-primary.example.org", subject: "Trip update", body: "" };
+  const updated = { ...trip, notes: "Leaves at 8:30 instead", source: later.id };
+  const m2 = remember(m1, { today: [], prep: [], calendar: [updated], needs_confirmation: [], ignored_sources: [] }, [later], now);
+  assert.equal(m2.calendar.filter((c) => c.date === trip.date && c.topic === trip.topic).length, 1);
+  assert.equal(m2.calendar.find((c) => c.topic === trip.topic)!.notes, "Leaves at 8:30 instead");
+
+  // Once its day has passed, the item is gone; so is the email it pointed at.
+  const after = prune(m2, "2026-12-31", TZ);
+  assert.equal(after.calendar.filter((c) => c.date && c.date < "2026-12-31").length, 0);
+  assert.ok(!after.sources[later.id]);
+
+  // The digest shows remembered items with this run's recap.
+  const view = digestView(m1, { ...extraction, today: [] });
+  assert.equal(view.prep.length, m1.prep.length);
+  assert.equal(view.today.length, 0);
+});
+
+test("a second run skips emails it already read and still shows what is coming up", async () => {
+  const { runDigest } = await import("../src/pipeline.ts");
+  const { remember, emptyMemory } = await import("../src/memory.ts");
+  const { loadConfig } = await import("../src/config.ts");
+  const ms = await load();
+  const { extraction } = guard(sampleExtraction(ms), ms, TZ);
+  const memory = remember(emptyMemory(), extraction, ms, new Date(`${DAY}T18:00:00Z`));
+  const cfg = loadConfig({ TIMEZONE: TZ, LLM_BACKEND: "api", SCHOOL_SENDERS: "oakfield-primary.example.org" });
+  // Every email is already in memory, so the model is never called.
+  const { record, memory: next } = await runDigest(cfg, DAY, { dir: FIXTURES, memory });
+  assert.equal(record.messages.length, 0);
+  assert.ok(record.notes.some((n) => /0 new, \d+ already read/.test(n)));
+  assert.ok(record.extraction.prep.some((p) => p.what === "Sign and return trip consent slip"));
+  assert.match(record.text, /COMING UP/);
+  assert.ok(Object.keys(record.sources ?? {}).length > 0);
+  assert.deepEqual(next.processed, memory.processed);
+});
+
+test("the first run reads a month back", async () => {
+  const { runDigest, FIRST_RUN_DAYS } = await import("../src/pipeline.ts");
+  const { loadConfig } = await import("../src/config.ts");
+  // An empty folder: nothing reaches the model.
+  const { mkdtemp } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const empty = await mkdtemp(`${tmpdir()}/sa-`);
+  const cfg = loadConfig({ TIMEZONE: TZ, LLM_BACKEND: "api" });
+  const { record } = await runDigest(cfg, DAY, { dir: empty });
+  assert.ok(record.notes[0].includes(`last ${FIRST_RUN_DAYS} days`));
+  assert.ok(record.notes.some((n) => n.includes(`2026-11-07 to ${DAY}`)));
+});
+
+test("family routines reach the prompt", async () => {
+  const { renderFamily } = await import("../src/prompt.ts");
+  const { loadConfig } = await import("../src/config.ts");
+  const cfg = loadConfig({ TIMEZONE: TZ, LLM_BACKEND: "api", FAMILY_RULES: "On a birthday: no morning fruit, pack an afternoon snack." });
+  assert.match(renderFamily(cfg.family), /Family routines.*\n.*On a birthday: no morning fruit/);
+  assert.doesNotMatch(renderFamily(family), /Family routines/);
+});
+
+test("tomorrow says what is happening, even when there is nothing to bring", async () => {
+  const { renderDigest } = await import("../src/digest.ts");
+  const park = {
+    topic: "Park visit", kind: "trip" as const, child: "Mia", date: "2026-12-08", all_day: true, start_time: null, end_time: null,
+    location: null, notes: "Morning in the park; nothing extra to bring", date_certainty: "explicit" as const, source: "m1", quote: "park",
+  };
+  const text = renderDigest({
+    digestDate: DAY, tomorrow: "2026-12-08", messages: [], calendarPlan: [],
+    extraction: { today: [], prep: [], calendar: [park], needs_confirmation: [], ignored_sources: [] },
+  });
+  assert.match(text, /TOMORROW.*\n\* Mia: Park visit: Morning in the park; nothing extra to bring\nNothing extra to bring or do\./);
 });

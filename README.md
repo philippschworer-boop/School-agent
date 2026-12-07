@@ -112,6 +112,16 @@ labels school and ClassDojo mail `School`, then set `IMAP_MAILBOX=School`. The
 agent opens the mailbox read-only and never marks anything as read. In a label,
 every email counts as school mail; `SCHOOL_SENDERS` only filters `INBOX`.
 
+The agent remembers between runs (`memory/` in the Blob store): every dated
+to-do and event still ahead, open questions, and which emails it has read. The
+first run reads the last 31 days; later runs only send new emails to the model,
+and the digest shows everything coming up in the next three weeks, so a plan
+the teacher sent two weeks ago still shows on the day. Past items drop off.
+
+`FAMILY_RULES` holds your own routines in plain words, for example "On a day
+with a birthday in class, skip the morning fruit and pack only an afternoon
+snack." The model applies them when a message triggers one.
+
 PDF and plain-text attachments are read and passed on with their email. Images
 and scanned PDFs can't be read; the digest lists them so you can check them.
 

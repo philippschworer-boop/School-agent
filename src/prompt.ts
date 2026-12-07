@@ -23,9 +23,14 @@ Checklist (prep):
 - If something applies to one child, name them; use the child list below to map class names, years and teachers to children. If it applies to every child, use null.
 
 Calendar:
-- Propose an entry for dated events and deadlines worth blocking time for or being reminded of: trips, dress-up days, items to return on a date, form and payment deadlines, performances, closures, early finishes.
+- Propose an entry for every dated thing that makes a school day different from a normal one: trips and outings (a park visit, a museum, a walk in the woods), dress-up days, sports or swimming days, items to return on a date, form and payment deadlines, performances, closures, early finishes. Weekly or fortnightly plans from the teacher are a common source: add each dated activity in them.
+- Put in "notes" what the parent needs to know about that day in one line, including when nothing has to be brought ("Park visit in the morning; nothing extra to bring").
 - Use a short, stable "topic" that would be the same if the school sent a reminder about the same event later.
 - Use all_day true unless the message gives a time.
+- Birthdays celebrated in class (a classmate's or the child's own) are events: add one with kind "event" and a topic like "Birthday in class: <name>". Plans for the coming weeks often list them; add every dated one.
+
+Family routines:
+- When the family lists routines below the children, apply them. For example, if the routine says that on a birthday the morning fruit is skipped and an afternoon snack is packed instead, add those as prep items on the birthday's date, citing the message that announced the birthday.
 
 Today:
 - One sentence per notable thing that happened or was announced. Skip pleasantries, likes and generic newsletters. List ids with nothing actionable or noteworthy in ignored_sources.`;
@@ -36,7 +41,10 @@ export function renderFamily(family: FamilyContext): string {
         .map((c) => `- ${c.name}${c.aliases.length ? ` (also referred to as: ${c.aliases.join(", ")})` : ""}`)
         .join("\n")
     : "- (no children configured; use the names in the messages)";
-  return `Family time zone: ${family.timeZone}\nChildren:\n${kids}`;
+  const rules = family.rules
+    ? `\nFamily routines (apply them whenever a message triggers one, as prep items on the day it applies):\n${family.rules}`
+    : "";
+  return `Family time zone: ${family.timeZone}\nChildren:\n${kids}${rules}`;
 }
 
 function escapeForTag(text: string): string {

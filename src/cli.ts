@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadConfig, loadEnvFile } from "./config.ts";
 import { isIsoDate, localDate } from "./dates.ts";
-import { loadMessages, runDigest, windowFor } from "./pipeline.ts";
+import { loadMessages, windowFor } from "./pipeline.ts";
+import { runAndSave } from "./service.ts";
 import { sendDigestEmail } from "./send.ts";
 
 loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url)));
@@ -41,7 +42,7 @@ if (values.list) {
   process.exit(0);
 }
 
-const record = await runDigest(cfg, digestDate, { days, dir: values.dir });
+const record = await runAndSave(cfg, digestDate, { days, dir: values.dir });
 console.log(record.subject);
 console.log("");
 console.log(record.text);

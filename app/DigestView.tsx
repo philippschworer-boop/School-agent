@@ -30,9 +30,13 @@ function planLabel(s: PlanStep): string | null {
 
 export function DigestView({ record }: { record: DigestRecord }) {
   const x = record.extraction;
-  const horizon = addDays(record.digestDate, 14);
-  const sourceTitle = new Map(record.messages.map((m) => [m.id, m.subject || m.from]));
+  const horizon = addDays(record.digestDate, 21);
+  const sourceTitle = new Map([
+    ...Object.entries(record.sources ?? {}),
+    ...record.messages.map((m): [string, string] => [m.id, m.subject || m.from]),
+  ]);
   const tomorrowItems = x.prep.filter((p) => p.due_date === record.tomorrow);
+  const tomorrowEvents = x.calendar.filter((c) => c.date === record.tomorrow);
   const coming = [
     ...x.prep
       .filter((p) => p.due_date && p.due_date > record.tomorrow && p.due_date <= horizon)
@@ -51,7 +55,24 @@ export function DigestView({ record }: { record: DigestRecord }) {
     <>
       <section className="card tomorrow">
         <h2>Tomorrow · {pretty(record.tomorrow)}</h2>
-        {tomorrowItems.length === 0 && <p className="empty">Nothing extra to prepare.</p>}
+        {tomorrowEvents.length > 0 && (
+          <ul className="plain happening">
+            {tomorrowEvents.map((c, i) => (
+              <li key={i}>
+                <strong>
+                  {c.child ? `${c.child}: ` : ""}
+                  {c.topic}
+                </strong>
+                {c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}
+                {c.location ? ` · ${c.location}` : ""}
+                {c.notes ? <div className="quote">{c.notes}</div> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {tomorrowItems.length === 0 && (
+          <p className="empty">{tomorrowEvents.length ? "Nothing extra to bring or do." : "Nothing special planned and nothing extra to prepare."}</p>
+        )}
         {groupByChild(tomorrowItems).map(([child, items]) => (
           <div key={child}>
             <h3 className="child">{child}</h3>
@@ -143,7 +164,7 @@ export function DigestView({ record }: { record: DigestRecord }) {
 
       <details>
         <summary>
-          Read {record.messages.length} message{record.messages.length === 1 ? "" : "s"} ·{" "}
+          Read {record.messages.length} new email{record.messages.length === 1 ? "" : "s"} ·{" "}
           {new Date(record.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
         </summary>
         <ul>

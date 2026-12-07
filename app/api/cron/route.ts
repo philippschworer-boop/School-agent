@@ -4,9 +4,8 @@
 import { validCronRequest } from "../../../src/auth.ts";
 import { loadConfig } from "../../../src/config.ts";
 import { localDate } from "../../../src/dates.ts";
-import { runDigest } from "../../../src/pipeline.ts";
 import { sendDigestEmail } from "../../../src/send.ts";
-import { saveDigest } from "../../../src/store.ts";
+import { runAndSave } from "../../../src/service.ts";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -17,8 +16,8 @@ export async function GET(request: Request): Promise<Response> {
   }
   const cfg = loadConfig();
   const date = localDate(new Date(), cfg.family.timeZone);
-  const record = await runDigest(cfg, date);
-  await saveDigest(record);
+  // Three days back covers a weekend; emails already read are skipped.
+  const record = await runAndSave(cfg, date, { days: 3 });
   if (cfg.smtp) await sendDigestEmail(cfg.smtp, record.subject, `${record.text}\n${process.env.APP_URL ?? ""}`);
   return Response.json({ date, messages: record.messages.length, emailed: Boolean(cfg.smtp) });
 }

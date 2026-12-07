@@ -5,8 +5,7 @@ import { redirect } from "next/navigation";
 import { appPassword, checkPassword, SESSION_COOKIE, SESSION_MAX_AGE } from "../src/auth.ts";
 import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate } from "../src/dates.ts";
-import { runDigest } from "../src/pipeline.ts";
-import { saveDigest } from "../src/store.ts";
+import { runAndSave } from "../src/service.ts";
 import { requireSession } from "./session.ts";
 
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
@@ -34,8 +33,9 @@ export async function runNow(_prev: string | null, form: FormData): Promise<stri
   const requested = String(form.get("date") ?? "");
   const date = isIsoDate(requested) ? requested : localDate(new Date(), cfg.family.timeZone);
   const days = Math.min(31, Math.max(1, Number(form.get("days")) || 1));
+  const reread = form.get("reread") === "on";
   try {
-    await saveDigest(await runDigest(cfg, date, { days }));
+    await runAndSave(cfg, date, { days, reread });
   } catch (e) {
     console.error("Run now failed:", e);
     return e instanceof Error ? e.message : String(e);

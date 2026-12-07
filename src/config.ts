@@ -89,6 +89,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     family: {
       timeZone: env.TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
       children: parseChildren(env.CHILDREN),
+      rules: env.FAMILY_RULES?.trim() || undefined,
     },
     senders: list(env.SCHOOL_SENDERS),
     imap,

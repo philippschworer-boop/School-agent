@@ -24,4 +24,6 @@ export interface Child {
 export interface FamilyContext {
   timeZone: string;
   children: Child[];
+  /** The family's own routines in plain words, e.g. what changes on a birthday. */
+  rules?: string;
 }
