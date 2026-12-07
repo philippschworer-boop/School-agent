@@ -3,18 +3,8 @@ import { addDays, pretty } from "../src/dates.ts";
 import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
-import { usefulNotes } from "../src/notes.ts";
+import { sentence, usefulNotes } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
-
-const VERB: Record<PrepItem["category"], string> = {
-  bring: "Bring",
-  wear: "Wear",
-  sign: "Sign",
-  pay: "Pay",
-  do: "Do",
-  deadline: "Reply",
-  other: "Note",
-};
 
 function groupByChild<T extends { child: string | null }>(items: T[]): [string, T[]][] {
   const groups = new Map<string, T[]>();
@@ -38,6 +28,9 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
     ...Object.entries(record.sources ?? {}),
     ...record.messages.map((m): [string, string] => [m.id, m.subject || m.from]),
   ]);
+  // With one child, "Theo:" on every line is noise.
+  const showChild =
+    new Set([...x.prep, ...x.calendar, ...x.needs_confirmation, ...x.today].map((i) => i.child).filter(Boolean)).size > 1;
   const tomorrowItems = x.prep.filter((p) => p.due_date === record.tomorrow);
   const tomorrowEvents = x.calendar.filter((c) => c.date === record.tomorrow);
   // One entry per day: what happens that day first, then what to bring or do for it.
@@ -51,7 +44,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
   }
   for (const p of x.prep) {
     if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon) continue;
-    add(p.due_date, { child: p.child, text: `${VERB[p.category]}: ${p.what}`, detail: null, link: p.link ?? null });
+    add(p.due_date, { child: p.child, text: sentence(p.what), detail: null, link: p.link ?? null });
   }
   const coming = [...days].sort(([a], [b]) => a.localeCompare(b));
   // Everything a parent has to do (sign, pay, fill in, reply), plus any shared doc or sign-up page.
@@ -62,7 +55,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
     .filter((p) => p.due_date !== record.tomorrow && (!p.due_date || p.link || ACTIONS.includes(p.category)))
     .map((p) => ({
       id: checkId(p.due_date, p.child, p.what),
-      text: `${VERB[p.category]}: ${p.what}`,
+      text: sentence(p.what),
       link: p.link ?? null,
       date: p.due_date,
       child: p.child,
@@ -86,7 +79,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
             {tomorrowEvents.map((c, i) => (
               <li key={i}>
                 <strong>
-                  {c.child ? `${c.child}: ` : ""}
+                  {showChild && c.child ? `${c.child}: ` : ""}
                   {c.topic}
                 </strong>
                 {c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}
@@ -106,15 +99,14 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
         )}
         {groupByChild(tomorrowItems).map(([child, items]) => (
           <div key={child}>
-            <h3 className="child">{child}</h3>
+            {showChild ? <h3 className="child">{child}</h3> : null}
             <ul className="plain">
               {items.map((p, i) => (
                 <li key={i}>
                   <label className="check">
                     <CheckBox id={checkId(p.due_date, p.child, p.what)} initial={done.has(checkId(p.due_date, p.child, p.what))} />
                     <span>
-                      <span className="tag">{VERB[p.category]}</span>
-                      {p.what}
+                      {sentence(p.what)}
                       {p.due_time ? ` by ${p.due_time}` : ""}
                       {p.link ? (
                         <>
@@ -139,7 +131,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
           <ul className="plain">
             {x.needs_confirmation.map((c, i) => (
               <li key={i}>
-                {c.child ? <strong>{c.child}: </strong> : null}
+                {showChild && c.child ? <strong>{c.child}: </strong> : null}
                 {c.question}
                 {c.link ? (
                   <>
@@ -168,7 +160,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                 <ul>
                   {lines.map((r, i) => (
                     <li key={i}>
-                      {r.child ? <strong>{r.child}: </strong> : null}
+                      {showChild && r.child ? <strong>{r.child}: </strong> : null}
                       {r.text}
                       {r.link ? (
                         <>
@@ -198,7 +190,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                   <CheckBox id={t.id} initial={done.has(t.id)} />
                   <span>
                     {t.date ? <span className="when">{pretty(t.date)}</span> : null}
-                    {t.child ? <strong>{t.child}: </strong> : null}
+                    {showChild && t.child ? <strong>{t.child}: </strong> : null}
                     {t.text}
                     {t.link ? (
                       <>
@@ -222,7 +214,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
           <ul className="plain">
             {x.today.map((t, i) => (
               <li key={i}>
-                {t.child ? <strong>{t.child}: </strong> : null}
+                {showChild && t.child ? <strong>{t.child}: </strong> : null}
                 {t.summary}
               </li>
             ))}

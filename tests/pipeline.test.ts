@@ -212,9 +212,9 @@ test("buildDigest renders tomorrow, questions, coming up, today and a dry-run ca
 
   assert.equal(d.subject, "School: 2 things for Tuesday, 2 questions");
   const t = d.text;
-  assert.match(t, /TOMORROW, TUE 8 DEC\nMia:\n  \[ \] Bring: Pack PE kit\n  \[ \] Bring: Return library book/);
+  assert.match(t, /TOMORROW, TUE 8 DEC\nMia:\n  \[ \] Pack PE kit\n  \[ \] Return library book/);
   assert.match(t, /NEEDS YOUR ANSWER[\s\S]*cardboard box[\s\S]*"sometime soon" \(ClassDojo: Acorns\)/);
-  assert.match(t, /COMING UP\n- Wed 9 Dec: Mia: Sign: Sign and return trip consent slip/);
+  assert.match(t, /COMING UP\n- Wed 9 Dec: Mia: Sign and return trip consent slip/);
   assert.match(t, /- Thu 10 Dec: Mia: Year 3 trip to the Science Museum 08:45-15:15/);
   assert.match(t, /TODAY\n- Mia: Oak Class did fractions/);
   assert.match(t, /CALENDAR \(dry run, nothing was written\)\n- would add: Thu 10 Dec Mia: Year 3 trip/);

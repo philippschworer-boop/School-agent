@@ -18,3 +18,9 @@ export function usefulNotes(topic: string, notes: string | null | undefined): st
   const fresh = words(notes).filter((w) => !inTopic.has(w));
   return fresh.length >= 2 ? notes.trim() : null;
 }
+
+/** A to-do as a plain sentence: "Wear red clothes" rather than "Wear: wear red clothes". */
+export function sentence(what: string): string {
+  const t = what.trim().replace(/\.$/, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}

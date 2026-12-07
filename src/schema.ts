@@ -46,7 +46,7 @@ export const TodayItem = z.object({
 
 export const PrepItem = z.object({
   category: PrepCategory,
-  what: z.string().describe("The concrete action, written as a short imperative, e.g. 'Pack library book'."),
+  what: z.string().describe("The action as a short, natural sentence a parent would write on a note, starting with the verb, e.g. 'Pack the library book', 'Wear red or a Christmas jumper, and a Christmas hat'. No child name, no category label, no date."),
   child: z.string().nullable(),
   due_date: IsoDate.nullable().describe("The day it is needed. null only when date_certainty is unclear."),
   due_time: LocalTime.nullable(),
