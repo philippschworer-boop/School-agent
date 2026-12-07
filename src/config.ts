@@ -64,8 +64,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       ? {
           host: env.IMAP_HOST ?? "imap.gmail.com",
           port: Number(env.IMAP_PORT ?? 993),
-          user: env.IMAP_USER,
-          password: env.IMAP_PASSWORD,
+          user: env.IMAP_USER.trim(),
+          password: googleAppPassword(env.IMAP_PASSWORD),
           mailbox: env.IMAP_MAILBOX ?? "INBOX",
         }
       : null;
@@ -74,8 +74,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       ? {
           host: env.SMTP_HOST ?? "smtp.gmail.com",
           port: Number(env.SMTP_PORT ?? 465),
-          user: env.SMTP_USER,
-          password: env.SMTP_PASSWORD,
+          user: env.SMTP_USER.trim(),
+          password: googleAppPassword(env.SMTP_PASSWORD),
           from: env.DIGEST_FROM ?? env.SMTP_USER,
           to: list(env.DIGEST_TO),
         }
@@ -92,4 +92,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     model: env.SCHOOL_AGENT_MODEL || undefined,
     calendarSyncEnabled: false,
   };
+}
+
+/**
+ * Google shows app passwords as "abcd efgh ijkl mnop". The spaces (and any quotes
+ * pasted around the value) are not part of the password, so remove them.
+ */
+export function googleAppPassword(raw: string): string {
+  return raw.trim().replace(/^(["'])(.*)\1$/s, "$2").replace(/\s+/g, "");
 }

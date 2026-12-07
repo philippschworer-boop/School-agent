@@ -308,3 +308,10 @@ test("imap errors name the real cause", async () => {
   assert.match(box, /Mailbox "INBOX" was not found/);
   assert.match(imapErrorMessage(new Error("Command failed"), cfg), /^Mail error: Command failed/);
 });
+
+test("app passwords lose Google's spaces and pasted quotes", async () => {
+  const { googleAppPassword: appPassword } = await import("../src/config.ts");
+  assert.equal(appPassword("abcd efgh ijkl mnop"), "abcdefghijklmnop");
+  assert.equal(appPassword('"abcd efgh ijkl mnop"'), "abcdefghijklmnop");
+  assert.equal(appPassword(" abcdefghijklmnop\n"), "abcdefghijklmnop");
+});
