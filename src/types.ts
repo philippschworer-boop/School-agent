@@ -1,0 +1,25 @@
+export type SourceKind = "email" | "classdojo";
+
+/** One school message, normalised from whatever channel it arrived on. */
+export interface SchoolMessage {
+  /** Stable id: the email Message-ID when there is one, else a content hash. */
+  id: string;
+  kind: SourceKind;
+  /** ISO timestamp the message was sent (used to resolve "tomorrow"). */
+  sentAt: string;
+  from: string;
+  subject: string;
+  /** Plain-text body, quotes and signatures trimmed. */
+  body: string;
+}
+
+export interface Child {
+  name: string;
+  /** Class, year or teacher names that identify this child's messages. */
+  aliases: string[];
+}
+
+export interface FamilyContext {
+  timeZone: string;
+  children: Child[];
+}

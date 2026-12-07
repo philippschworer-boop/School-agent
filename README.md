@@ -1,0 +1,130 @@
+# School agent
+
+Reads the day's school emails and ClassDojo posts and writes an evening digest:
+what to prepare for tomorrow, questions only a parent can answer, what is
+coming up, and a recap of today.
+
+This first version is **read-only**. It reads one mailbox, calls Claude once,
+and prints (or emails) the digest. It also works out which calendar events it
+*would* add or update and lists them under "Calendar (dry run)", but it never
+writes to a calendar.
+
+```
+School: 2 things for Tuesday, 2 questions
+
+TOMORROW, TUE 8 DEC
+Mia:
+  [ ] Bring: Pack PE kit
+  [ ] Bring: Return library book
+
+NEEDS YOUR ANSWER (not scheduled)
+- Leo: When is "Bring empty cardboard box" needed?
+    "sometime soon" (ClassDojo: Acorns)
+
+COMING UP
+- Wed 9 Dec: Mia: Sign: Sign and return trip consent slip
+- Wed 9 Dec: Mia: Pay: Pay £8.00 trip contribution on ParentPay
+- Thu 10 Dec: Mia: Year 3 trip to the Science Museum 08:45-15:15
+- Fri 11 Dec: Leo: Christmas jumper day
+
+TODAY
+- Mia: Oak Class did fractions; Mrs Patel praised the work.
+
+CALENDAR (dry run, nothing was written)
+- would add: Thu 10 Dec Mia: Year 3 trip to the Science Museum
+- left alone: Fri 11 Dec Leo: Christmas jumper day, already on the calendar as "Leo christmas jumper", which the agent did not create
+```
+
+(Rendered from the fixtures in `fixtures/emails` with a stubbed model response.)
+
+## How it works
+
+```
+src/ingest/sources.ts   IMAP (read-only) or a folder of .eml files → messages for the day
+src/ingest/normalize.ts parse, strip quotes/signatures, tag ClassDojo, filter to school senders
+src/schema.ts           the strict JSON the model must return (today, prep, calendar, needs_confirmation)
+src/prompt.ts           system prompt + the day's messages, each with an id the output must cite
+src/extract.ts          one structured-output call to Claude Opus 5.5
+src/guard.ts            deterministic checks on the model's output (see below)
+src/calendar/plan.ts    create / update / leave-alone plan against existing events (dry run)
+src/digest.ts           plain-text digest
+src/cli.ts              command line entry point
+```
+
+### Guardrails
+
+Code enforces these rules, whatever the model returns:
+
+- Every item must cite a message that was actually in the input, or it is dropped.
+- An item whose date is unclear, or falls before the message was sent (a
+  mis-resolved "Friday"), loses its date and becomes a question under
+  "Needs your answer". It is never put on the calendar.
+- Calendar plan: events the agent creates carry `[School Agent]` and a stable
+  key from date + child + topic. It only ever updates events with that tag.
+  When the calendar already has a similar event on the same day that the agent
+  did not create, it leaves it alone.
+- `CALENDAR_SYNC_ENABLED=true` is refused until calendar writes are built and
+  tested on a separate calendar.
+
+## ClassDojo
+
+ClassDojo has no API for parents, so it comes in by email. Any of these works,
+and they can be mixed:
+
+1. **ClassDojo's own emails.** In the ClassDojo app, turn on email
+   notifications for Story posts and messages. Mail from `@classdojo.com` is
+   always treated as school mail.
+2. **Forwarding rule.** If those notifications land somewhere else, forward
+   them to the mailbox the agent reads.
+3. **Phone bridge.** For push-only notifications, an iOS Shortcuts automation
+   or Android MacroDroid macro can email the notification text with
+   `ClassDojo` in the subject (for example `ClassDojo: Acorns`).
+
+Email notifications often carry only the start of a long post. The prompt tells
+the model not to fill in the rest. A Playwright scraper for full posts can come
+later if the snippets turn out to be too short.
+
+## Setup
+
+Needs Node 22.18 or newer.
+
+```sh
+npm ci
+cp .env.example .env    # then fill it in
+ant auth login          # or set ANTHROPIC_API_KEY in .env
+```
+
+For Gmail, turn on IMAP, create an App Password, and ideally add a filter that
+labels school and ClassDojo mail `School`, then set `IMAP_MAILBOX=School`. The
+agent opens the mailbox read-only and never marks anything as read.
+
+## Run
+
+```sh
+node src/cli.ts --list                        # which messages it would read today (no model call)
+node src/cli.ts                               # today's digest
+node src/cli.ts --date 2026-12-07 --days 2    # a past day, plus the day before
+node src/cli.ts --dir fixtures/emails --date 2026-12-07   # from .eml files
+node src/cli.ts --json out.digest.json        # also save the checked JSON
+node src/cli.ts --send                        # also email it (SMTP_* and DIGEST_TO)
+```
+
+To get it every evening, schedule `node src/cli.ts --send` with cron, launchd
+or Task Scheduler at around 6pm.
+
+## Tests
+
+```sh
+npm test
+npm run typecheck
+```
+
+The tests use the fixtures in `fixtures/emails` (made-up school, made-up
+children) and a stubbed model, so they need no key and no network.
+
+## Next
+
+1. Run it against 5–10 real days and compare with what actually happened.
+2. Calendar sync to a separate test calendar: read existing events, apply the
+   plan from `src/calendar/plan.ts`, then move to the family calendar once
+   de-duplication holds up.

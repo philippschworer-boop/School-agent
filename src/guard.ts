@@ -1,0 +1,86 @@
+// Deterministic checks on what the model returned. The model is asked to
+// follow these rules; this file makes sure they hold even when it doesn't.
+
+import { addDays, isIsoDate, localDate } from "./dates.ts";
+import type { Extraction, NeedsConfirmation } from "./schema.ts";
+import type { SchoolMessage } from "./types.ts";
+
+export interface GuardReport {
+  extraction: Extraction;
+  /** Human-readable notes on what was changed, for the debug log. */
+  notes: string[];
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: string): GuardReport {
+  const notes: string[] = [];
+  const byId = new Map(messages.map((m) => [m.id, m]));
+  const known = (source: string, what: string) => {
+    if (byId.has(source)) return true;
+    notes.push(`Dropped ${what}: cites unknown source "${source}".`);
+    return false;
+  };
+  // A date before the message was sent is almost always a mis-resolved weekday.
+  const plausible = (date: string | null, source: string) => {
+    if (date === null) return true;
+    if (!isIsoDate(date)) return false;
+    const sent = byId.get(source);
+    return !sent || date >= addDays(localDate(sent.sentAt, timeZone), -1);
+  };
+
+  const confirmations: NeedsConfirmation[] = raw.needs_confirmation.filter((c) => known(c.source, "question"));
+  const askAbout = (source: string, quote: string, child: string | null, question: string, why: string) => {
+    if (confirmations.some((c) => c.source === source && norm(c.quote) === norm(quote))) return;
+    confirmations.push({ question, why, child, source, quote });
+  };
+
+  const seenPrep = new Set<string>();
+  const prep = raw.prep.map((p) => ({ ...p })).filter((p) => {
+    if (!known(p.source, `prep "${p.what}"`)) return false;
+    if (p.date_certainty === "unclear" || !plausible(p.due_date, p.source)) {
+      if (p.due_date) notes.push(`Cleared doubtful date ${p.due_date} on "${p.what}".`);
+      p.due_date = null;
+      p.due_time = null;
+      p.date_certainty = "unclear";
+      askAbout(p.source, p.quote, p.child, `When is "${p.what}" needed?`, "The message does not give a clear date.");
+    }
+    const key = `${norm(p.child ?? "")}|${norm(p.what)}|${p.due_date}`;
+    if (seenPrep.has(key)) return false;
+    seenPrep.add(key);
+    return true;
+  });
+
+  const seenCal = new Set<string>();
+  const calendar = raw.calendar.map((c) => ({ ...c })).filter((c) => {
+    if (!known(c.source, `calendar "${c.topic}"`)) return false;
+    // Ambiguous items are surfaced, never scheduled.
+    if (c.date === null || c.date_certainty === "unclear" || !plausible(c.date, c.source)) {
+      notes.push(`Moved "${c.topic}" from calendar to questions: no reliable date.`);
+      askAbout(c.source, c.quote, c.child, `What date is "${c.topic}"?`, "The message does not give a clear date.");
+      return false;
+    }
+    if (c.all_day) {
+      c.start_time = null;
+      c.end_time = null;
+    } else if (!c.start_time) {
+      c.all_day = true;
+      c.end_time = null;
+    }
+    const key = `${c.date}|${norm(c.topic)}`;
+    if (seenCal.has(key)) return false;
+    seenCal.add(key);
+    return true;
+  });
+
+  return {
+    extraction: {
+      today: raw.today.filter((t) => known(t.source, "recap line")),
+      prep,
+      calendar,
+      needs_confirmation: confirmations,
+      ignored_sources: raw.ignored_sources.filter((s) => byId.has(s)),
+    },
+    notes,
+  };
+}
