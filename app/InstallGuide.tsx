@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { adoptSession } from "./actions.ts";
 import { words, type Lang } from "./i18n.ts";
 
-type Phone = "ios-safari" | "ios-other" | "android" | "desktop";
+type Phone = "ios-safari" | "ios-chrome" | "ios-other" | "android" | "desktop";
 
 interface InstallPrompt extends Event {
   prompt: () => Promise<void>;
@@ -31,8 +31,10 @@ export function InstallGuide({ lang, homeKey, adopt, welcome }: { lang: Lang; ho
     }
     const ua = navigator.userAgent;
     const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-    const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Messenger|CriOS|FxiOS|EdgiOS|GSA\//i.test(ua);
-    setPhone(ios ? (inApp ? "ios-other" : "ios-safari") : /android/i.test(ua) ? "android" : "desktop");
+    const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Messenger|GSA\//i.test(ua);
+    // Chrome, Edge and Firefox on iPhone can add to the home screen from their Share button.
+    const otherBrowser = /CriOS|EdgiOS|FxiOS/i.test(ua);
+    setPhone(ios ? (inApp ? "ios-other" : otherBrowser ? "ios-chrome" : "ios-safari") : /android/i.test(ua) ? "android" : "desktop");
     setInstalled(window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as { standalone?: boolean }).standalone));
     setHidden(!welcome && localStorage.getItem("install-guide-hidden") === "1");
     const onPrompt = (e: Event) => {
@@ -49,7 +51,9 @@ export function InstallGuide({ lang, homeKey, adopt, welcome }: { lang: Lang; ho
   const steps =
     phone === "ios-safari"
       ? w.stepsIosSafari
-      : phone === "ios-other"
+      : phone === "ios-chrome"
+        ? w.stepsIosChrome
+        : phone === "ios-other"
         ? w.stepsIosOther
         : phone === "android"
           ? w.stepsAndroid
