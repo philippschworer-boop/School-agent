@@ -38,6 +38,9 @@ export async function translateToFrench(texts: string[], opts: GeminiOptions = {
   return Object.fromEntries(texts.map((t, i) => [t, fr[i].trim() || t]));
 }
 
+/** The English text of an item, for ids that must not change with the language. */
+export const englishOf = (p: { what: string; en?: string }) => p.en ?? p.what;
+
 /** The digest in a family's language. Untranslated texts stay in English. */
 export function localize<T extends Pick<DigestRecord, "extraction"> & { fr?: Record<string, string> }>(record: T, lang: Lang): T {
   if (lang === "en" || !record.fr) return record;
@@ -48,7 +51,8 @@ export function localize<T extends Pick<DigestRecord, "extraction"> & { fr?: Rec
     ...record,
     extraction: {
       ...x,
-      prep: x.prep.map((p) => ({ ...p, what: t(p.what) })),
+      // `en` keeps the English text: ticks are keyed on it, so they survive a language switch.
+      prep: x.prep.map((p) => ({ ...p, what: t(p.what), en: p.what })),
       calendar: x.calendar.map((c) => ({ ...c, topic: t(c.topic), notes: c.notes ? t(c.notes) : c.notes })),
       needs_confirmation: x.needs_confirmation.map((c) => ({ ...c, question: t(c.question) })),
       today: x.today.map((i) => ({ ...i, summary: t(i.summary) })),

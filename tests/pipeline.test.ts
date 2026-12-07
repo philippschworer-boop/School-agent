@@ -694,3 +694,11 @@ test("French families read the translated digest; missing translations stay Engl
   assert.deepEqual(localize(record as unknown as Parameters<typeof localize>[0], "fr").extraction.prep.map((p: { what: string }) => p.what), ["Apporter les bottes", "Bring a hat"]);
   assert.equal(localize(record as unknown as Parameters<typeof localize>[0], "en"), record);
 });
+
+test("ticks keep their id when the page switches to French", async () => {
+  const { localize, englishOf } = await import("../src/translate.ts");
+  const rec = { extraction: { today: [], calendar: [], needs_confirmation: [], ignored_sources: [], prep: [{ what: "Pack a cap" }] }, fr: { "Pack a cap": "Prendre une casquette" } };
+  const fr = localize(rec as unknown as Parameters<typeof localize>[0], "fr");
+  assert.equal(fr.extraction.prep[0].what, "Prendre une casquette");
+  assert.equal(englishOf(fr.extraction.prep[0]), "Pack a cap");
+});

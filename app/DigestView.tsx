@@ -4,6 +4,7 @@ import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
 import { icsQuery } from "../src/ics.ts";
+import { englishOf } from "../src/translate.ts";
 import { sentence, usefulNotes } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 import { locale, words, type Lang } from "./i18n.ts";
@@ -135,7 +136,7 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
     // Undated to-dos (bring back a library book) have no day to sit under, so they always go here.
     .filter((p) => p.due_date !== record.tomorrow && (!p.due_date || p.link || ACTIONS.includes(p.category)))
     .map((p) => ({
-      id: checkId(p.due_date, p.child, p.what),
+      id: checkId(p.due_date, p.child, englishOf(p)),
       text: sentence(p.what),
       link: p.link ?? null,
       date: p.due_date,
@@ -202,14 +203,14 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                 {showChild ? <h3 className="child">{child}</h3> : null}
                 <ul className="checklist">
                   {items.map((p, i) => {
-                    const id = checkId(p.due_date, p.child, p.what);
+                    const id = checkId(p.due_date, p.child, englishOf(p));
                     return (
                       <li key={i}>
                         <label className="check">
                           <CheckBox id={id} initial={done.has(id)} />
                           <span>
                             {sentence(p.what)}
-                            {p.due_time ? <span className="meta"> by {p.due_time}</span> : null}
+                            {p.due_time ? <span className="meta"> {w.by} {p.due_time}</span> : null}
                           </span>
                         </label>
                         <OpenLink href={p.link} label={w.open} />
