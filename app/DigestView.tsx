@@ -5,6 +5,7 @@ import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
 import { sentence, usefulNotes } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
+import { locale, words, type Lang } from "./i18n.ts";
 
 type Kind = "trip" | "dress_up_day" | "return_item" | "form_deadline" | "payment_deadline" | "event" | "closure" | "other";
 
@@ -19,21 +20,24 @@ function iconFor(kind: Kind | "todo", topic: string): string {
   return { trip: "🚌", dress_up_day: "👕", return_item: "🎒", form_deadline: "✍️", payment_deadline: "💶", event: "🎈", closure: "🏠", other: "📌", todo: "✅" }[kind];
 }
 
-function weekdayShort(iso: string) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+function weekdayShort(iso: string, loc: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(loc, { weekday: "short", timeZone: "UTC" }).replace(".", "");
+}
+function shortDate(iso: string, loc: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(loc, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 function dayNum(iso: string) {
   return new Date(`${iso}T12:00:00Z`).getUTCDate();
 }
-function longDate(iso: string) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+function longDate(iso: string, loc: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 }
 
-function OpenLink({ href }: { href: string | null | undefined }) {
+function OpenLink({ href, label }: { href: string | null | undefined; label: string }) {
   if (!href) return null;
   return (
     <a className="open" href={href} target="_blank" rel="noopener noreferrer">
-      Open ↗
+      {label}
     </a>
   );
 }
@@ -53,7 +57,9 @@ function planLabel(s: PlanStep): string | null {
   return null;
 }
 
-export function DigestView({ record, done }: { record: DigestRecord; done: Set<string> }) {
+export function DigestView({ record, done, lang = "en" }: { record: DigestRecord; done: Set<string>; lang?: Lang }) {
+  const w = words(lang);
+  const loc = locale(lang);
   const x = record.extraction;
   const horizon = addDays(record.digestDate, 21);
   const sourceTitle = new Map([
@@ -115,10 +121,10 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
   return (
     <>
       <section className="hero">
-        <p className="eyebrow">Tomorrow</p>
-        <h2 className="hero-date">{longDate(record.tomorrow)}</h2>
+        <p className="eyebrow">{w.tomorrow}</p>
+        <h2 className="hero-date">{longDate(record.tomorrow, loc)}</h2>
 
-        {tomorrowEvents.length === 0 && tomorrowItems.length === 0 && <p className="calm">A normal school day. Nothing special planned.</p>}
+        {tomorrowEvents.length === 0 && tomorrowItems.length === 0 && <p className="calm">{w.normalDay}</p>}
 
         {tomorrowEvents.length > 0 && (
           <ul className="events">
@@ -136,7 +142,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                       {c.topic}
                     </div>
                     {meta.length > 0 && <div className="meta">{meta.join(" · ")}</div>}
-                    <OpenLink href={c.link} />
+                    <OpenLink href={c.link} label={w.open} />
                   </div>
                 </li>
               );
@@ -146,7 +152,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
 
         {tomorrowItems.length > 0 && (
           <>
-            <p className="list-label">Pack and prepare</p>
+            <p className="list-label">{w.packPrepare}</p>
             {groupByChild(tomorrowItems).map(([child, items]) => (
               <div key={child}>
                 {showChild ? <h3 className="child">{child}</h3> : null}
@@ -162,7 +168,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                             {p.due_time ? <span className="meta"> by {p.due_time}</span> : null}
                           </span>
                         </label>
-                        <OpenLink href={p.link} />
+                        <OpenLink href={p.link} label={w.open} />
                       </li>
                     );
                   })}
@@ -175,13 +181,13 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
 
       {x.needs_confirmation.length > 0 && (
         <section className="card ask">
-          <h2>Needs your answer</h2>
+          <h2>{w.needsAnswer}</h2>
           <ul className="rows">
             {x.needs_confirmation.map((c, i) => (
               <li key={i}>
                 <div>
                   {who(c.child)}
-                  {c.question} <OpenLink href={c.link} />
+                  {c.question} <OpenLink href={c.link} label={w.open} />
                 </div>
                 <div className="quote">
                   “{c.quote}” · {sourceTitle.get(c.source) ?? "message"}
@@ -195,7 +201,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
       {actions.length > 0 && (
         <section className="card">
           <h2>
-            Things to act on {openCount > 0 ? <span className="count">{openCount}</span> : <span className="count done">all done</span>}
+            {w.actOn} {openCount > 0 ? <span className="count">{openCount}</span> : <span className="count done">{w.allDone}</span>}
           </h2>
           <ul className="checklist">
             {actions.map((t) => (
@@ -205,10 +211,10 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                   <span>
                     {who(t.child)}
                     {t.text}
-                    {t.date ? <span className="due">{pretty(t.date)}</span> : null}
+                    {t.date ? <span className="due">{shortDate(t.date, loc)}</span> : null}
                   </span>
                 </label>
-                <OpenLink href={t.link} />
+                <OpenLink href={t.link} label={w.open} />
               </li>
             ))}
           </ul>
@@ -217,12 +223,12 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
 
       {coming.length > 0 && (
         <section className="card">
-          <h2>Coming up</h2>
+          <h2>{w.comingUp}</h2>
           <ol className="timeline">
             {coming.map(([date, lines]) => (
               <li key={date}>
-                <div className="datebox" aria-label={pretty(date)}>
-                  <span className="dow">{weekdayShort(date)}</span>
+                <div className="datebox" aria-label={shortDate(date, loc)}>
+                  <span className="dow">{weekdayShort(date, loc)}</span>
                   <span className="dnum">{dayNum(date)}</span>
                 </div>
                 <ul>
@@ -235,9 +241,9 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                       )}
                       <span>
                         {who(r.child)}
-                        {r.todo ? <span className="bring">To do: </span> : null}
+                        {r.todo ? <span className="bring">{w.toDo}</span> : null}
                         {r.text}
-                        {r.detail ? <span className="meta"> · {r.detail}</span> : null} <OpenLink href={r.link} />
+                        {r.detail ? <span className="meta"> · {r.detail}</span> : null} <OpenLink href={r.link} label={w.open} />
                       </span>
                     </li>
                   ))}
@@ -250,7 +256,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
 
       {x.today.length > 0 && (
         <section className="card quiet">
-          <h2>News from school today</h2>
+          <h2>{w.news}</h2>
           <ul className="rows">
             {x.today.map((t, i) => (
               <li key={i}>
@@ -264,8 +270,10 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
 
       <details className="fineprint">
         <summary>
-          Read {record.messages.length} new email{record.messages.length === 1 ? "" : "s"} on{" "}
-          {new Date(record.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Copenhagen" })}
+          {w.readEmails(
+            record.messages.length,
+            new Date(record.createdAt).toLocaleString(loc, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Copenhagen" }),
+          )}
         </summary>
         <ul>
           {record.messages.map((m) => (

@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { words, type Lang } from "./i18n.ts";
 
-export function CopyLink({ url }: { url: string }) {
+export function CopyLink({ url, lang }: { url: string; lang: Lang }) {
+  const w = words(lang);
   const [copied, setCopied] = useState(false);
   async function share() {
     if (navigator.share) {
-      await navigator.share({ title: "School", text: "Tomorrow's school plan and what to pack, from the class emails:", url }).catch(() => undefined);
+      await navigator.share({ title: "School", text: w.shareText, url }).catch(() => undefined);
       return;
     }
     await navigator.clipboard.writeText(url);
@@ -16,7 +18,7 @@ export function CopyLink({ url }: { url: string }) {
   return (
     <div className="copy">
       <code>{url}</code>
-      <button onClick={share}>{copied ? "Copied" : "Share link"}</button>
+      <button onClick={share}>{copied ? w.copied : w.share}</button>
     </div>
   );
 }

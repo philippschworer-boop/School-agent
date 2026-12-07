@@ -16,11 +16,25 @@ export interface GeminiClient {
   models: Pick<GoogleGenAI["models"], "generateContent">;
 }
 
-export async function extractWithGemini(
+export interface GeminiOptions {
+  model?: string;
+  apiKey?: string;
+  client?: GeminiClient;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export async function extractWithGemini(systemPrompt: string, userPrompt: string, opts: GeminiOptions = {}): Promise<Extraction> {
+  return geminiJson(systemPrompt, userPrompt, extractionJsonSchema(), parseGeminiText, opts);
+}
+
+/** One JSON answer from Gemini, retrying busy models and falling back to others. */
+export async function geminiJson<T>(
   systemPrompt: string,
   userPrompt: string,
-  opts: { model?: string; apiKey?: string; client?: GeminiClient; sleep?: (ms: number) => Promise<void> } = {},
-): Promise<Extraction> {
+  schema: unknown,
+  parse: (text: string | undefined, finishReason?: string) => T,
+  opts: GeminiOptions = {},
+): Promise<T> {
   const client = opts.client ?? new GoogleGenAI({ apiKey: opts.apiKey ?? process.env.GEMINI_API_KEY });
   const first = opts.model ?? DEFAULT_GEMINI_MODEL;
   const models = [first, ...GEMINI_FALLBACKS.filter((m) => m !== first)];
@@ -35,11 +49,11 @@ export async function extractWithGemini(
           config: {
             systemInstruction: systemPrompt,
             responseMimeType: "application/json",
-            responseJsonSchema: extractionJsonSchema(),
+            responseJsonSchema: schema,
             temperature: 0,
           },
         });
-        return parseGeminiText(response.text, response.candidates?.[0]?.finishReason);
+        return parse(response.text, response.candidates?.[0]?.finishReason);
       } catch (e) {
         const status = statusOf(e);
         if (status === undefined || !RETRYABLE.has(status)) throw e;

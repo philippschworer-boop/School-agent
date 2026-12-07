@@ -596,3 +596,45 @@ test("phone reminder: events then things to pack, and quiet on an ordinary day",
   assert.equal(r!.body, "Park visit\nPack wellies");
   assert.equal(reminderFor(record as never, "2026-12-09", "morning"), null);
 });
+
+test("families: each family sees class news plus only its own child's items", async () => {
+  const { forFamily, sameChild } = await import("../src/families.ts");
+  assert.ok(sameChild("Théo", "theo"));
+  assert.ok(!sameChild("Léa", "Theo"));
+  const base = { date_certainty: "explicit" as const, source: "m1", quote: "q", due_time: null, owner: "parent" as const };
+  const record = {
+    digestDate: DAY, tomorrow: "2026-12-08", createdAt: "", messages: [], calendarPlan: [], notes: [],
+    extraction: {
+      today: [], calendar: [], needs_confirmation: [], ignored_sources: [],
+      prep: [
+        { ...base, category: "bring" as const, what: "Pack wellies", child: null, due_date: "2026-12-08" },
+        { ...base, category: "bring" as const, what: "Bring Bibou back", child: "Léa", due_date: "2026-12-08" },
+      ],
+    },
+  };
+  assert.deepEqual(forFamily(record as never, "Theo").extraction.prep.map((p) => p.what), ["Pack wellies"]);
+  assert.deepEqual(forFamily(record as never, "lea").extraction.prep.map((p) => p.what), ["Pack wellies", "Bring Bibou back"]);
+});
+
+test("sessions name the family, and old owner cookies still work", async () => {
+  const { makeSession, readSession, checkPassword } = await import("../src/auth.ts");
+  const pw = "correct horse";
+  assert.deepEqual(readSession(makeSession({ f: "abc", a: false }, pw), pw), { f: "abc", a: false });
+  assert.equal(readSession(makeSession({ f: "abc", a: false }, pw), "other password"), null);
+  const forged = makeSession({ f: "abc", a: false }, pw).replace(/\.[^.]+$/, ".x");
+  assert.equal(readSession(forged, pw), null);
+  assert.deepEqual(readSession(checkPassword(pw, pw)!, pw), { f: "owner", a: true });
+});
+
+test("French families read the translated digest; missing translations stay English", async () => {
+  const { localize, visibleTexts } = await import("../src/translate.ts");
+  const base = { date_certainty: "explicit" as const, source: "m1", quote: "q", due_time: null, owner: "parent" as const, child: null, due_date: "2026-12-08" };
+  const record = {
+    extraction: { today: [], calendar: [], needs_confirmation: [], ignored_sources: [],
+      prep: [{ ...base, category: "bring" as const, what: "Pack wellies" }, { ...base, category: "bring" as const, what: "Bring a hat" }] },
+    fr: { "Pack wellies": "Apporter les bottes" },
+  };
+  assert.deepEqual(visibleTexts(record as never), ["Pack wellies", "Bring a hat"]);
+  assert.deepEqual(localize(record as unknown as Parameters<typeof localize>[0], "fr").extraction.prep.map((p: { what: string }) => p.what), ["Apporter les bottes", "Bring a hat"]);
+  assert.equal(localize(record as unknown as Parameters<typeof localize>[0], "en"), record);
+});

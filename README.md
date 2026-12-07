@@ -191,3 +191,17 @@ on days with something special. Turn them on in the app under "Reminders on
 this phone". On iPhone, add the page to the home screen from Safari first
 (Share, Add to Home Screen) and turn reminders on from there. The push keys are
 made on first use and kept in the Blob store, so there is nothing to configure.
+
+## Sharing with the class
+
+One deployment serves one class. The owner logs in with `APP_PASSWORD` and
+finds an "Invite the class" card with a link to share in the parents' group.
+Parents open it, choose English or French, and type their child's first name;
+two parents typing the same name share one family. Each family has its own
+ticks and reminders and sees, besides the class news, only the items about its
+own child. After each run the digest is translated to French once (Gemini).
+
+For other parents, point the app at a mailbox that only gets school emails: a
+separate Gmail account that your own Gmail forwards school emails to (Settings,
+Forwarding, plus a filter on the school's address), with `IMAP_USER`,
+`IMAP_PASSWORD` (an app password) and `IMAP_MAILBOX=INBOX`.

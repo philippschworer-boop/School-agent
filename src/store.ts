@@ -111,6 +111,8 @@ const CLASS = "class/";
 
 export interface Family {
   id: string;
+  /** Language of the app and the digest for this family. English when missing. */
+  lang?: "en" | "fr";
   /** The child's first name, as the family typed it. */
   child: string;
   joinedAt: string;

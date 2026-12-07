@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { appPassword, checkPassword, SESSION_COOKIE, SESSION_MAX_AGE } from "../src/auth.ts";
 import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate } from "../src/dates.ts";
-import { joinClass, newInviteCode, removeFamily } from "../src/families.ts";
+import { joinClass, newInviteCode, removeFamily, setFamilyLang } from "../src/families.ts";
 import { addSubscription, removeSubscription, sendReminder, vapidKeys } from "../src/push.ts";
 import { runAndSave } from "../src/service.ts";
 import { loadTicks, saveTicks } from "../src/store.ts";
@@ -28,9 +28,11 @@ export async function login(_prev: string | null, form: FormData): Promise<strin
 export async function join(_prev: string | null, form: FormData): Promise<string | null> {
   const code = String(form.get("code") ?? "");
   const child = String(form.get("child") ?? "").trim();
-  if (!child) return "Type your child's first name.";
-  const family = await joinClass(ownerChild(), code, child);
-  if (!family) return "This invite link no longer works. Ask for a new one.";
+  const lang = form.get("lang") === "fr" ? "fr" : "en";
+  if (!child) return lang === "fr" ? "Tapez le prénom de votre enfant." : "Type your child's first name.";
+  const family = await joinClass(ownerChild(), code, child, lang);
+  if (!family) return lang === "fr" ? "Ce lien d'invitation ne marche plus. Demandez-en un nouveau." : "This invite link no longer works. Ask for a new one.";
+  if ((family.lang ?? "en") !== lang) await setFamilyLang(ownerChild(), family.id, lang);
   await startSession({ f: family.id, a: false });
   redirect("/?welcome=1");
 }
@@ -100,8 +102,11 @@ export async function unsubscribePush(endpoint: string): Promise<void> {
 
 export async function testPush(): Promise<number> {
   const { family } = await requireSession();
+  const fr = family.lang === "fr";
   return sendReminder(
-    { title: "School reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge at 7 AM on days with something special." },
+    fr
+      ? { title: "Les rappels sont activés", body: "Vous recevrez le programme de demain à 18 h et un rappel à 7 h les jours où il se passe quelque chose." }
+      : { title: "School reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge at 7 AM on days with something special." },
     family.id,
   );
 }
@@ -116,4 +121,10 @@ export async function newInviteAction(): Promise<void> {
   await requireAdmin();
   await newInviteCode(ownerChild());
   redirect("/#families");
+}
+
+export async function switchLanguage(): Promise<void> {
+  const { family } = await requireSession();
+  await setFamilyLang(ownerChild(), family.id, family.lang === "fr" ? "en" : "fr");
+  redirect("/");
 }

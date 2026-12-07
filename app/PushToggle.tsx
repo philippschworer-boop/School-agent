@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { words, type Lang } from "./i18n.ts";
 import { pushPublicKey, subscribePush, testPush, unsubscribePush } from "./actions.ts";
 
 type State = "loading" | "unsupported" | "needs-home-screen" | "blocked" | "off" | "on";
@@ -14,7 +15,8 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 }
 
 /** Turns phone reminders on or off for this device. */
-export function PushToggle() {
+export function PushToggle({ lang }: { lang: Lang }) {
+  const w = words(lang);
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -44,9 +46,9 @@ export function PushToggle() {
       if (!(await subscribePush(JSON.parse(JSON.stringify(sub))))) throw new Error("not saved");
       setState("on");
       const sent = await testPush();
-      setMessage(sent ? "Sent a test reminder to this phone." : "Turned on, but the test reminder didn't go out.");
+      setMessage(sent ? w.remindersTestSent : w.remindersTestFailed);
     } catch {
-      setMessage("Couldn't turn reminders on. Try again in a moment.");
+      setMessage(w.remindersError);
     } finally {
       setBusy(false);
     }
@@ -68,28 +70,23 @@ export function PushToggle() {
   if (state === "loading") return null;
   return (
     <section className="card reminders">
-      <h2>🔔 Reminders on this phone</h2>
-      {state === "needs-home-screen" && (
-        <p className="meta">
-          On iPhone, open this page in Safari, tap Share, then <strong>Add to Home Screen</strong>. Open School from your home screen and turn reminders on
-          there.
-        </p>
-      )}
-      {state === "unsupported" && <p className="meta">This browser can't show reminders. Try Chrome on Android, or Safari after adding the app to your home screen.</p>}
-      {state === "blocked" && <p className="meta">Notifications are blocked for this site. Allow them in your phone's settings, then reload.</p>}
+      <h2>{w.remindersTitle}</h2>
+      {state === "needs-home-screen" && <p className="meta">{w.remindersIos}</p>}
+      {state === "unsupported" && <p className="meta">{w.remindersUnsupported}</p>}
+      {state === "blocked" && <p className="meta">{w.remindersBlocked}</p>}
       {state === "off" && (
         <>
-          <p className="meta">Get tomorrow's plan at 6 PM and a nudge at 7 AM, only on days with something special.</p>
+          <p className="meta">{w.remindersOffText}</p>
           <button onClick={turnOn} disabled={busy}>
-            {busy ? "Turning on…" : "Turn on reminders"}
+            {busy ? w.remindersTurningOn : w.remindersTurnOn}
           </button>
         </>
       )}
       {state === "on" && (
         <div className="row">
-          <p className="ok">On for this phone: 6 PM plan and 7 AM nudge.</p>
+          <p className="ok">{w.remindersOn}</p>
           <button className="link" onClick={turnOff} disabled={busy}>
-            Turn off
+            {w.remindersOff}
           </button>
         </div>
       )}

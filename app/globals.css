@@ -222,3 +222,8 @@ section.card form + form, section.card ul + form { margin-top: 12px; }
 input[type="text"] { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; }
 .login .meta { margin-bottom: 16px; }
 section.card.welcome { background: var(--accent-soft); box-shadow: none; }
+.top-actions { display: flex; gap: 14px; align-items: center; }
+.top-actions form { margin: 0; }
+.lang-switch { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 24px; }
+.lang-switch a { text-decoration: none; color: var(--muted); font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; }
+.lang-switch a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 650; }

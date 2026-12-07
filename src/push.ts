@@ -3,8 +3,9 @@
 
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { loadConfig } from "./config.ts";
-import { pretty } from "./dates.ts";
+
 import { forFamily, getClass } from "./families.ts";
+import { localize, type Lang } from "./translate.ts";
 import type { DigestRecord } from "./pipeline.ts";
 import { sentence, usefulNotes } from "./notes.ts";
 import { loadPush, savePush, type PushState } from "./store.ts";
@@ -69,7 +70,7 @@ export async function sendReminder(reminder: Reminder, familyId?: string): Promi
  * What to say about a given day: its events first, then what to pack.
  * Returns null on an ordinary day, so the phone stays quiet.
  */
-export function reminderFor(record: DigestRecord, day: string, when: "evening" | "morning"): Reminder | null {
+export function reminderFor(record: DigestRecord, day: string, when: "evening" | "morning", lang: Lang = "en"): Reminder | null {
   const x = record.extraction;
   const events = x.calendar.filter((c) => c.date === day);
   const items = x.prep.filter((p) => p.due_date === day);
@@ -82,7 +83,9 @@ export function reminderFor(record: DigestRecord, day: string, when: "evening" |
     }),
     ...items.map((p) => sentence(p.what)),
   ];
-  const head = when === "evening" ? `Tomorrow, ${pretty(day)}` : "Today at school";
+  const date = new Date(`${day}T12:00:00Z`).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const head =
+    when === "evening" ? (lang === "fr" ? `Demain, ${date}` : `Tomorrow, ${date}`) : lang === "fr" ? "Aujourd'hui à l'école" : "Today at school";
   return { title: head, body: lines.join("\n") };
 }
 
@@ -94,7 +97,8 @@ export async function remindFamilies(record: DigestRecord, day: string, when: "e
   const cls = await getClass(loadConfig().family.children[0]?.name ?? "Our child");
   let sent = 0;
   for (const f of cls.families.filter((f) => families.has(f.id))) {
-    const reminder = reminderFor(forFamily(record, f.child), day, when);
+    const lang = f.lang ?? "en";
+    const reminder = reminderFor(localize(forFamily(record, f.child), lang), day, when, lang);
     if (reminder) sent += await sendReminder(reminder, f.id);
   }
   return sent;

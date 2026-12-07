@@ -4,7 +4,9 @@
 import type { Config } from "./config.ts";
 import { getClass, sameChild } from "./families.ts";
 import { runDigest, type DigestRecord, type RunOptions } from "./pipeline.ts";
-import { loadMemory, saveDigest, saveMemory } from "./store.ts";
+import { listDigestDates, loadDigest, loadMemory, saveDigest, saveMemory } from "./store.ts";
+import { translateToFrench, visibleTexts } from "./translate.ts";
+import { usefulNotes } from "./notes.ts";
 
 export async function runAndSave(cfg: Config, date: string, opts: Omit<RunOptions, "memory"> = {}): Promise<DigestRecord> {
   // Every family's child goes into the child list, so the model can tell
@@ -13,6 +15,21 @@ export async function runAndSave(cfg: Config, date: string, opts: Omit<RunOption
   const extra = cls.families.filter((f) => !cfg.family.children.some((c) => sameChild(c.name, f.child)));
   const withFamilies: Config = { ...cfg, family: { ...cfg.family, children: [...cfg.family.children, ...extra.map((f) => ({ name: f.child, aliases: [] }))] } };
   const { record, memory } = await runDigest(withFamilies, date, { ...opts, memory: await loadMemory() });
+  // French for French-speaking families. Reuses earlier translations; if
+  // Gemini is unavailable the digest simply stays in English.
+  // Drop notes that only repeat the title or say nothing is needed, before
+  // translating, so the French never carries them.
+  for (const c of record.extraction.calendar) c.notes = usefulNotes(c.topic, c.notes, c.location) ?? "";
+  if (cfg.backend === "gemini") {
+    const latest = (await listDigestDates().catch(() => []))[0];
+    const known = (latest ? (await loadDigest(latest).catch(() => null))?.fr : undefined) ?? {};
+    const missing = visibleTexts(record).filter((t) => !(t in known));
+    const fresh = await translateToFrench(missing, { model: cfg.model }).catch((e) => {
+      console.error("French translation failed:", e instanceof Error ? e.message : e);
+      return {};
+    });
+    record.fr = { ...known, ...fresh };
+  }
   // Memory first: if saving the digest fails, the next run still knows what it read.
   await saveMemory(memory);
   await saveDigest(record);

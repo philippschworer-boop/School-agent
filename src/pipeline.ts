@@ -27,6 +27,8 @@ export interface DigestRecord extends DigestResult {
   messages: MessageMeta[];
   /** Titles of every email an item points at, including ones read on earlier days. */
   sources?: Record<string, string>;
+  /** French for each visible English text, for French-speaking families. */
+  fr?: Record<string, string>;
 }
 
 /** With an empty memory, read this far back so announcements made earlier are not missed. */

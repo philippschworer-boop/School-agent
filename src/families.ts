@@ -32,16 +32,21 @@ export async function getClass(ownerChild: string): Promise<ClassState> {
 }
 
 /** Joins with a child's first name. A second parent typing the same name joins the same family. */
-export async function joinClass(ownerChild: string, code: string, child: string): Promise<Family | null> {
+export async function joinClass(ownerChild: string, code: string, child: string, lang: "en" | "fr" = "en"): Promise<Family | null> {
   const name = child.trim().slice(0, 40);
   if (!name) return null;
   const state = await getClass(ownerChild);
   if (code !== state.inviteCode) return null;
   const existing = state.families.find((f) => sameChild(f.child, name));
   if (existing) return existing;
-  const family: Family = { id: randomBytes(6).toString("base64url"), child: name, joinedAt: new Date().toISOString() };
+  const family: Family = { id: randomBytes(6).toString("base64url"), child: name, joinedAt: new Date().toISOString(), lang };
   await saveClass({ ...state, families: [...state.families, family] });
   return family;
+}
+
+export async function setFamilyLang(ownerChild: string, id: string, lang: "en" | "fr"): Promise<void> {
+  const state = await getClass(ownerChild);
+  await saveClass({ ...state, families: state.families.map((f) => (f.id === id ? { ...f, lang } : f)) });
 }
 
 export async function removeFamily(ownerChild: string, id: string): Promise<void> {
