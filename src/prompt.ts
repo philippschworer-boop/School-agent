@@ -21,6 +21,7 @@ Checklist (prep):
 - One entry per concrete action: things to bring, wear, sign, pay, do, or reply to by a deadline.
 - Write "what" as a short imperative a tired parent can tick off: "Pack PE kit", "Sign and return trip consent form", "Pay £4.50 on ParentPay".
 - If something applies to one child, name them; use the child list below to map class names, years and teachers to children. If it applies to every child, use null.
+- School-wide emails often address several classes or levels ("For Première students", "CP parents", "Grande Section only"). Leave out anything meant only for a class or level none of the children is in, according to the child list and the family routines. Keep things for the whole school or for a child's own class or level.
 
 Links:
 - When a message points the parent to a web page to act on (a shared document to write in, a sign-up sheet, a form, a payment page), copy that address exactly into "link" on the item it belongs to (a to-do, an event or a question), and make the item say what to do there, e.g. "Write what you will bring for the Christmas breakfast in the shared doc". Never make up or shorten an address. If the address is not written out in the message, leave link null.
