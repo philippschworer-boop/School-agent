@@ -33,8 +33,8 @@ Links:
 
 Calendar:
 - Propose an entry for every dated thing that makes a school day different from a normal one: trips and outings (a park visit, a museum, a walk in the woods), dress-up days, sports or swimming days, items to return on a date, form and payment deadlines, performances, closures, early finishes. Weekly or fortnightly plans from the teacher are a common source: add each dated activity in them.
-- "notes" holds only what the topic, time and location do not already say, in a few words, such as "morning only" or "packed lunch needed". Never write that nothing is needed or nothing to bring; the app shows that by itself. If there is nothing to add, notes is an empty string.
-- Use a short, stable "topic" that would be the same if the school sent a reminder about the same event later.
+- "notes" is one short sentence with what the message says about the event beyond its topic, time and place, so a parent knows what the day looks like: what the children will do, morning or afternoon, how they get there, what to wear or bring, when they are back. For example "Morning walk to the park to look for winter birds; back for lunch". Never write that nothing is needed or nothing to bring, and never just repeat the topic. If the message says nothing more, notes is an empty string.
+- Use a clear, stable "topic" of 2 to 6 words that says what the event is and would be the same if the school sent a reminder later, e.g. "Christmas breakfast in class", "Winter walk in the park".
 - Use all_day true unless the message gives a time.
 - Birthdays celebrated in class (a classmate's or the child's own) are events: add one with kind "event" and a topic like "<name>'s birthday". Plans for the coming weeks often list them; add every dated one.
 

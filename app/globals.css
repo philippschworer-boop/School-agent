@@ -257,3 +257,12 @@ span.item-actions { display: flex; }
 .item-actions details.src { margin-left: 0; }
 .item-actions details.src[open] { flex-basis: 100%; }
 ol.timeline ul li { align-items: flex-start; }
+
+/* Home screen guide */
+.card.guide { border: 1.5px solid var(--accent); }
+ol.steps { margin: 10px 0; padding-left: 0; list-style: none; counter-reset: step; }
+ol.steps li { counter-increment: step; position: relative; padding: 6px 0 6px 36px; line-height: 1.4; }
+ol.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 5px; width: 24px; height: 24px; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center;
+}

@@ -5,22 +5,10 @@ import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
 import { icsQuery } from "../src/ics.ts";
 import { englishOf } from "../src/translate.ts";
+import { iconFor } from "../src/icons.ts";
 import { sentence, usefulNotes } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 import { locale, words, type Lang } from "./i18n.ts";
-
-type Kind = "trip" | "dress_up_day" | "return_item" | "form_deadline" | "payment_deadline" | "event" | "closure" | "other";
-
-/** A small picture for each kind of day, so a busy week can be scanned at a glance. */
-function iconFor(kind: Kind | "todo", topic: string): string {
-  const t = topic.toLowerCase();
-  if (/birthday|anniversaire/.test(t)) return "🎂";
-  if (/library|bcd|book|livre/.test(t)) return "📚";
-  if (/park|parc|forest|forêt/.test(t)) return "🌳";
-  if (/christmas|noël|noel/.test(t)) return "🎄";
-  if (/swim|piscine/.test(t)) return "🏊";
-  return { trip: "🚌", dress_up_day: "👕", return_item: "🎒", form_deadline: "✍️", payment_deadline: "💶", event: "🎈", closure: "🏠", other: "📌", todo: "✅" }[kind];
-}
 
 function weekdayShort(iso: string, loc: string) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString(loc, { weekday: "short", timeZone: "UTC" }).replace(".", "");

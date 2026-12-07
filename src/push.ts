@@ -4,6 +4,7 @@
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { loadConfig } from "./config.ts";
 import { addDays } from "./dates.ts";
+import { iconFor } from "./icons.ts";
 
 import { forFamily, getClass } from "./families.ts";
 import { localize, type Lang } from "./translate.ts";
@@ -68,26 +69,37 @@ export async function sendReminder(reminder: Reminder, familyId?: string): Promi
 }
 
 /**
- * What to say about a given day: its events first, then what to pack.
+ * What to say about a given day, in whole sentences: the title names what is
+ * happening, the body says where, when and what to bring.
  * Returns null on an ordinary day, so the phone stays quiet.
  */
 export function reminderFor(record: DigestRecord, day: string, when: "evening" | "morning", lang: Lang = "en"): Reminder | null {
+  const fr = lang === "fr";
   const x = record.extraction;
   const events = x.calendar.filter((c) => c.date === day);
   const items = x.prep.filter((p) => p.due_date === day);
   if (events.length === 0 && items.length === 0) return null;
+
   const lines = [
     ...events.map((c) => {
       const note = usefulNotes(c.topic, c.notes, c.location);
-      const time = c.all_day ? "" : ` ${c.start_time}`;
-      return `${c.topic}${time}${note ? `: ${note}` : ""}`;
+      const place = c.location && !c.topic.toLowerCase().includes(c.location.toLowerCase()) ? (fr ? `, ${c.location}` : ` at ${c.location}`) : "";
+      const time = c.all_day || !c.start_time ? "" : `, ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`;
+      return `${iconFor(c.kind, c.topic)} ${c.topic}${place}${time}.${note ? ` ${sentence(note)}.` : ""}`;
     }),
-    ...items.map((p) => sentence(p.what)),
+    ...items.map((p) => `✅ ${sentence(p.what)}.`),
   ];
-  const date = new Date(`${day}T12:00:00Z`).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  const head =
-    when === "evening" ? (lang === "fr" ? `Demain, ${date}` : `Tomorrow, ${date}`) : lang === "fr" ? "Aujourd'hui à l'école" : "Today at school";
-  return { title: head, body: lines.join("\n") };
+  const day0 = when === "evening" ? (fr ? "Demain" : "Tomorrow") : fr ? "Aujourd'hui" : "Today";
+  const names = events.map((c) => c.topic);
+  const what =
+    names.length === 0 && items.length === 1
+      ? sentence(items[0].what)
+      : names.length === 0
+      ? fr ? `${items.length === 1 ? "une chose" : `${items.length} choses`} à préparer` : `${items.length === 1 ? "one thing" : `${items.length} things`} to get ready`
+      : names.length === 1
+        ? names[0]
+        : `${names[0]} ${fr ? "et" : "and"} ${names.length === 2 ? names[1] : fr ? `${names.length - 1} autres` : `${names.length - 1} more`}`;
+  return { title: `${day0}${fr ? " : " : ": "}${what}`, body: lines.join("\n") };
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate, pretty } from "../src/dates.ts";
@@ -10,14 +11,26 @@ import { CopyLink } from "./CopyLink.tsx";
 import { DigestView } from "./DigestView.tsx";
 import { PushToggle } from "./PushToggle.tsx";
 import { RunForm } from "./RunForm.tsx";
-import { ownerChild, requireSession } from "./session.ts";
+import { InstallGuide } from "./InstallGuide.tsx";
+import { hasSessionCookie, homeKey, ownerChild, requireSession } from "./session.ts";
 
 export const dynamic = "force-dynamic";
 // "Update now" reads the mailbox and calls the model inside this route's server action.
 export const maxDuration = 300;
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ date?: string; welcome?: string }> }) {
-  const { family, admin } = await requireSession();
+type Params = { date?: string; welcome?: string; k?: string };
+
+/** Each family's home-screen app starts from its own link (see /api/manifest). */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Params> }): Promise<Metadata> {
+  const { k } = await searchParams;
+  const viewer = await requireSession(k).catch(() => null);
+  return viewer ? { manifest: `/api/manifest?k=${encodeURIComponent(homeKey(viewer.family.id))}` } : {};
+}
+
+export default async function Home({ searchParams }: { searchParams: Promise<Params> }) {
+  const { k } = await searchParams;
+  const { family, admin } = await requireSession(k);
+  const adopt = !(await hasSessionCookie());
   const lang = family.lang ?? "en";
   const w = words(lang);
   const cfg = loadConfig();
@@ -50,6 +63,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <p className="meta">{w.welcomeText}</p>
         </section>
       )}
+
+      <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome={Boolean(welcome)} />
 
       {record ? (
         <DigestView record={localize(forFamily(record, family.child), lang)} done={new Set(ticks)} lang={lang} />

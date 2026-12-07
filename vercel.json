@@ -3,6 +3,8 @@
   "framework": "nextjs",
   "crons": [
     { "path": "/api/cron", "schedule": "0 17 * * 0-5" },
+    { "path": "/api/cron/retry", "schedule": "0 18 * * 0-5" },
+    { "path": "/api/cron/retry?late=1", "schedule": "0 20 * * 0-5" },
     { "path": "/api/cron/morning", "schedule": "0 6 * * 1-5" }
   ]
 }

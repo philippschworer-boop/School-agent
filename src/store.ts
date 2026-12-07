@@ -142,3 +142,19 @@ export async function loadTicks(familyId: string): Promise<string[]> {
 export async function saveTicks(familyId: string, ids: string[]): Promise<void> {
   await writeVersion(`ticks/${familyId}/`, JSON.stringify(ids.slice(-1000)));
 }
+
+const EVENING = "evening/";
+
+/** The last school-evening update that finished: its date, and when. */
+export interface EveningState {
+  date: string;
+  at: string;
+}
+
+export async function loadEvening(): Promise<EveningState | null> {
+  return readLatest<EveningState>(EVENING);
+}
+
+export async function saveEvening(state: EveningState): Promise<void> {
+  await writeVersion(EVENING, JSON.stringify(state));
+}

@@ -2,14 +2,14 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { appPassword, checkPassword, SESSION_COOKIE, SESSION_MAX_AGE } from "../src/auth.ts";
+import { appPassword, checkPassword, readSession, SESSION_COOKIE, SESSION_MAX_AGE } from "../src/auth.ts";
 import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate } from "../src/dates.ts";
-import { joinClass, newInviteCode, removeFamily, setFamilyLang } from "../src/families.ts";
+import { getClass, joinClass, newInviteCode, removeFamily, setFamilyLang } from "../src/families.ts";
 import { addSubscription, removeSubscription, sendReminder, vapidKeys } from "../src/push.ts";
 import { runAndSave } from "../src/service.ts";
 import { loadTicks, saveTicks } from "../src/store.ts";
-import { ownerChild, requireAdmin, requireSession, startSession } from "./session.ts";
+import { homeKey, ownerChild, requireAdmin, requireSession, startSession } from "./session.ts";
 
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
   const session = checkPassword(String(form.get("password") ?? ""), appPassword());
@@ -34,7 +34,7 @@ export async function join(_prev: string | null, form: FormData): Promise<string
   if (!family) return lang === "fr" ? "Ce lien d'invitation ne marche plus. Demandez-en un nouveau." : "This invite link no longer works. Ask for a new one.";
   if ((family.lang ?? "en") !== lang) await setFamilyLang(ownerChild(), family.id, lang);
   await startSession({ f: family.id, a: false });
-  redirect("/?welcome=1");
+  redirect(`/?welcome=1&k=${homeKey(family.id)}`);
 }
 
 export async function logout(): Promise<void> {
@@ -127,4 +127,13 @@ export async function switchLanguage(): Promise<void> {
   const { family } = await requireSession();
   await setFamilyLang(ownerChild(), family.id, family.lang === "fr" ? "en" : "fr");
   redirect("/");
+}
+
+/** Keeps a family signed in after opening its home link (the home-screen app). */
+export async function adoptSession(key: string): Promise<void> {
+  const data = readSession(key, appPassword());
+  if (!data || data.a) return;
+  const state = await getClass(ownerChild());
+  if (!state.families.some((f) => f.id === data.f)) return;
+  await startSession({ f: data.f, a: false });
 }

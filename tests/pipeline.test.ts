@@ -649,7 +649,8 @@ test("phone reminder: events then things to pack, and quiet on an ordinary day",
     extraction: { today: [], prep: [item], calendar: [ev], needs_confirmation: [], ignored_sources: [] } };
   const r = reminderFor(record as never, "2026-12-08", "evening");
   assert.match(r!.title, /Tomorrow/);
-  assert.equal(r!.body, "Park visit\nPack wellies");
+  assert.equal(r!.title, "Tomorrow: Park visit");
+  assert.equal(r!.body, "🌳 Park visit at parc.\n✅ Pack wellies.");
   assert.equal(reminderFor(record as never, "2026-12-09", "morning"), null);
 });
 

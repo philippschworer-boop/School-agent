@@ -75,7 +75,7 @@ export const CalendarProposal = z.object({
   start_time: LocalTime.nullable(),
   end_time: LocalTime.nullable(),
   location: z.string().nullable(),
-  notes: z.string().describe("What to remember, in one short line. Empty string when it would only repeat the topic."),
+  notes: z.string().describe("One short sentence on what the day looks like beyond the topic, time and place (what the children do, morning or afternoon, what to wear or bring). Empty string when the message says nothing more."),
   link: z
     .string()
     .nullable()
