@@ -8,7 +8,8 @@ import { cleanBody, detectKind, isSchoolMessage } from "../src/ingest/normalize.
 import { loadFromDir } from "../src/ingest/sources.ts";
 import { buildUserPrompt } from "../src/prompt.ts";
 import { buildDigest } from "../src/run.ts";
-import type { CalendarProposal, Extraction } from "../src/schema.ts";
+import type { CalendarProposal } from "../src/schema.ts";
+import { sampleExtraction } from "./sample-extraction.ts";
 import type { FamilyContext, SchoolMessage } from "../src/types.ts";
 
 const FIXTURES = fileURLToPath(new URL("../fixtures/emails", import.meta.url));
@@ -22,7 +23,7 @@ const family: FamilyContext = {
 };
 const DAY = "2026-12-07";
 const load = () => loadFromDir(FIXTURES, { from: DAY, to: DAY, timeZone: TZ }, ["oakfield-primary.example.org"]);
-const idOf = (ms: SchoolMessage[], subject: string) => ms.find((m) => m.subject.includes(subject))!.id;
+
 
 // ---------- ingestion ----------
 
@@ -92,36 +93,6 @@ test("prompt cites message ids and neutralises closing tags inside bodies", asyn
 });
 
 // ---------- guard ----------
-
-function sampleExtraction(ms: SchoolMessage[]): Extraction {
-  const trip = idOf(ms, "Science Museum");
-  const dojo = idOf(ms, "new Story");
-  const acorns = idOf(ms, "Acorns");
-  const lib = idOf(ms, "library");
-  const news = idOf(ms, "Oakfield News");
-  return {
-    today: [
-      { child: "Mia", summary: "Oak Class did fractions; Mrs Patel praised the work.", source: dojo },
-      { child: null, summary: "Made up recap.", source: "m_doesnotexist" },
-    ],
-    prep: [
-      { category: "bring", what: "Pack PE kit", child: "Mia", due_date: "2026-12-08", due_time: null, date_certainty: "resolved_relative", owner: "parent", source: dojo, quote: "tomorrow is PE" },
-      { category: "bring", what: "Return library book", child: "Mia", due_date: "2026-12-08", due_time: null, date_certainty: "resolved_relative", owner: "child", source: lib, quote: "bring the book back on Tuesday" },
-      { category: "sign", what: "Sign and return trip consent slip", child: "Mia", due_date: "2026-12-09", due_time: null, date_certainty: "explicit", owner: "parent", source: trip, quote: "sign and return the consent slip by Wednesday 9th December" },
-      { category: "pay", what: "Pay £8.00 trip contribution on ParentPay", child: "Mia", due_date: "2026-12-09", due_time: null, date_certainty: "explicit", owner: "parent", source: trip, quote: "pay the £8.00 contribution on ParentPay" },
-      { category: "bring", what: "Pack PE kit", child: "Mia", due_date: "2026-12-08", due_time: null, date_certainty: "resolved_relative", owner: "parent", source: dojo, quote: "PE kits are in school" },
-      { category: "bring", what: "Bring empty cardboard box", child: "Leo", due_date: "2026-12-11", due_time: null, date_certainty: "unclear", owner: "parent", source: acorns, quote: "sometime soon" },
-      { category: "wear", what: "Christmas jumper", child: "Leo", due_date: "2026-11-27", due_time: null, date_certainty: "resolved_relative", owner: "child", source: acorns, quote: "Christmas jumper day this Friday" },
-    ],
-    calendar: [
-      { topic: "Year 3 trip to the Science Museum", kind: "trip", child: "Mia", date: "2026-12-10", all_day: false, start_time: "08:45", end_time: "15:15", location: "Science Museum", notes: "Packed lunch in a disposable bag, uniform and warm coat.", date_certainty: "explicit", source: trip, quote: "On Thursday 10th December, Year 3 will visit the Science Museum" },
-      { topic: "Christmas jumper day", kind: "dress_up_day", child: "Leo", date: "2026-12-11", all_day: true, start_time: "09:00", end_time: null, location: null, notes: "£1 donation.", date_certainty: "resolved_relative", source: acorns, quote: "Christmas jumper day this Friday" },
-      { topic: "Model-making box due", kind: "return_item", child: "Leo", date: "2026-12-14", all_day: true, start_time: null, end_time: null, location: null, notes: "", date_certainty: "unclear", source: acorns, quote: "sometime soon" },
-    ],
-    needs_confirmation: [],
-    ignored_sources: [news, "m_bogus"],
-  };
-}
 
 test("guard drops items citing messages that were not in the input", async () => {
   const ms = await load();
@@ -296,4 +267,30 @@ test("backend defaults to Claude Code unless an API key is set", () => {
   assert.equal(loadConfig({ ANTHROPIC_API_KEY: "x" }).backend, "api");
   assert.equal(loadConfig({ ANTHROPIC_API_KEY: "x", CLAUDE_BACKEND: "claude-code" }).backend, "claude-code");
   assert.throws(() => loadConfig({ CLAUDE_BACKEND: "gpt" }));
+});
+
+test("on Vercel the backend is the API, never Claude Code", () => {
+  assert.equal(loadConfig({ VERCEL: "1" }).backend, "api");
+  assert.throws(() => loadConfig({ VERCEL: "1", CLAUDE_BACKEND: "claude-code" }), /does not work on Vercel/);
+});
+
+// ---------- web app helpers ----------
+
+import { checkPassword, validCronRequest, validSession } from "../src/auth.ts";
+
+test("session cookie is only valid for the current password", () => {
+  const cookie = checkPassword("correct horse", "correct horse")!;
+  assert.ok(cookie);
+  assert.equal(checkPassword("wrong", "correct horse"), null);
+  assert.ok(validSession(cookie, "correct horse"));
+  assert.ok(!validSession(cookie, "new password!"));
+  assert.ok(!validSession(undefined, "correct horse"));
+});
+
+test("cron requests need the exact bearer secret, and a secret must be set", () => {
+  assert.ok(validCronRequest("Bearer s3cret", "s3cret"));
+  assert.ok(!validCronRequest("Bearer nope", "s3cret"));
+  assert.ok(!validCronRequest(null, "s3cret"));
+  assert.ok(!validCronRequest("Bearer ", ""));
+  assert.ok(!validCronRequest("Bearer undefined", undefined));
 });

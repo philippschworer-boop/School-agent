@@ -107,7 +107,32 @@ For Gmail, turn on IMAP, create an App Password, and ideally add a filter that
 labels school and ClassDojo mail `School`, then set `IMAP_MAILBOX=School`. The
 agent opens the mailbox read-only and never marks anything as read.
 
-## Run
+## Web app on Vercel
+
+The same pipeline runs as a small Next.js app, so nothing has to run on your
+computer:
+
+- `/` shows the latest digest (tomorrow's checklist, questions, coming up,
+  today, calendar dry run) and the past days, behind one family password.
+- "Run now" reads a day's mail and stores a new digest.
+- Vercel Cron calls `/api/cron` at 17:00 UTC on weekdays, which is 6 PM in
+  Copenhagen in winter and 7 PM in summer, and emails the digest if SMTP is set.
+
+On Vercel the Claude call goes through the API (`ANTHROPIC_API_KEY`), because
+there is no logged-in Claude Code there.
+
+Setup in the Vercel project:
+
+1. Storage → Create → Blob, choose **private**, and connect it to the project.
+2. Settings → Environment Variables: `ANTHROPIC_API_KEY`, `APP_PASSWORD`,
+   `CRON_SECRET` (any long random string), `TIMEZONE`, `CHILDREN`,
+   `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_MAILBOX`, `SCHOOL_SENDERS`, and
+   optionally `SMTP_USER`, `SMTP_PASSWORD`, `DIGEST_TO`, `APP_URL`.
+3. Redeploy. Cron jobs only run on the production deployment.
+
+Locally, `npm run dev` runs the same app and stores digests in `.data/`.
+
+## Run from the command line
 
 ```sh
 node src/cli.ts --list                        # which messages it would read today (no model call)

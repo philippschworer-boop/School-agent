@@ -46,13 +46,18 @@ export function loadEnvFile(path: string): void {
   }
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   if (env.CALENDAR_SYNC_ENABLED === "true") {
     throw new Error("CALENDAR_SYNC_ENABLED=true is not supported yet: calendar writes are not built. Leave it unset.");
   }
-  const backend = (env.CLAUDE_BACKEND ?? (env.ANTHROPIC_API_KEY ? "api" : "claude-code")) as Backend;
+  // On Vercel there is no logged-in Claude Code, so only the API works there.
+  const onVercel = Boolean(env.VERCEL);
+  const backend = (env.CLAUDE_BACKEND ?? (env.ANTHROPIC_API_KEY || onVercel ? "api" : "claude-code")) as Backend;
   if (backend !== "api" && backend !== "claude-code") {
     throw new Error(`CLAUDE_BACKEND must be "api" or "claude-code", got "${backend}".`);
+  }
+  if (onVercel && backend === "claude-code") {
+    throw new Error("CLAUDE_BACKEND=claude-code does not work on Vercel; set ANTHROPIC_API_KEY instead.");
   }
   const imap =
     env.IMAP_USER && env.IMAP_PASSWORD

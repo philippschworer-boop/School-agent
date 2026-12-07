@@ -1,4 +1,4 @@
-import { planCalendar, type ExistingEvent } from "./calendar/plan.ts";
+import { planCalendar, type ExistingEvent, type PlanStep } from "./calendar/plan.ts";
 import { nextSchoolDay } from "./dates.ts";
 import { renderDigest, subjectLine } from "./digest.ts";
 import { extract, type ExtractOptions } from "./extract.ts";
@@ -7,6 +7,9 @@ import type { Extraction } from "./schema.ts";
 import type { FamilyContext, SchoolMessage } from "./types.ts";
 
 export interface DigestResult {
+  digestDate: string;
+  tomorrow: string;
+  calendarPlan: PlanStep[];
   subject: string;
   text: string;
   extraction: Extraction;
@@ -24,5 +27,6 @@ export async function buildDigest(
   const { extraction, notes } = guard(raw, messages, family.timeZone);
   const calendarPlan = planCalendar(extraction.calendar, opts.existingEvents ?? []);
   const input = { digestDate, tomorrow: nextSchoolDay(digestDate), extraction, messages, calendarPlan };
-  return { subject: subjectLine(input), text: renderDigest(input), extraction, notes };
+  const { messages: _m, ...rest } = input;
+  return { ...rest, subject: subjectLine(input), text: renderDigest(input), notes };
 }
