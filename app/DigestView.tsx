@@ -40,7 +40,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
   for (const c of x.calendar) {
     if (!c.date || c.date <= record.tomorrow || c.date > horizon) continue;
     const time = c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`;
-    add(c.date, { child: c.child, text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`, detail: usefulNotes(c.topic, c.notes), link: c.link ?? null });
+    add(c.date, { child: c.child, text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`, detail: usefulNotes(c.topic, c.notes, c.location), link: c.link ?? null });
   }
   for (const p of x.prep) {
     if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon) continue;
@@ -85,7 +85,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                 {c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}
                 {c.location ? ` · ${c.location}` : ""}
                 {(() => {
-                  const n = usefulNotes(c.topic, c.notes);
+                  const n = usefulNotes(c.topic, c.notes, c.location);
                   if (!n) return null;
                   return n.length <= 60 ? <span className="aside"> · {n}</span> : <div className="quote">{n}</div>;
                 })()}
@@ -98,9 +98,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
             ))}
           </ul>
         )}
-        {tomorrowItems.length === 0 && (
-          <p className="empty">{tomorrowEvents.length ? "Nothing extra to bring or do." : "Nothing special planned and nothing extra to prepare."}</p>
-        )}
+        {tomorrowItems.length === 0 && tomorrowEvents.length === 0 && <p className="empty">Nothing special planned.</p>}
         {groupByChild(tomorrowItems).map(([child, items]) => (
           <div key={child}>
             {showChild ? <h3 className="child">{child}</h3> : null}

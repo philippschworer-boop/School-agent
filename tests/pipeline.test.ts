@@ -224,7 +224,7 @@ test("buildDigest renders tomorrow, questions, coming up, today and a dry-run ca
 test("no messages means no model call", async () => {
   const client = { beta: { messages: { parse: async () => assert.fail("should not call the model") } } } as any;
   const d = await buildDigest(DAY, family, [], { client });
-  assert.match(d.text, /Nothing special planned and nothing extra to prepare/);
+  assert.match(d.text, /Nothing special planned\./);
 });
 
 test("model refusal surfaces as an error, not an empty digest", async () => {
@@ -485,7 +485,7 @@ test("family routines reach the prompt", async () => {
   assert.doesNotMatch(renderFamily(family), /Family routines/);
 });
 
-test("tomorrow says what is happening, even when there is nothing to bring", async () => {
+test("tomorrow says what is happening in one line, without filler", async () => {
   const { renderDigest } = await import("../src/digest.ts");
   const park = {
     topic: "Park visit", kind: "trip" as const, child: "Mia", date: "2026-12-08", all_day: true, start_time: null, end_time: null,
@@ -495,7 +495,8 @@ test("tomorrow says what is happening, even when there is nothing to bring", asy
     digestDate: DAY, tomorrow: "2026-12-08", messages: [], calendarPlan: [],
     extraction: { today: [], prep: [], calendar: [park], needs_confirmation: [], ignored_sources: [] },
   });
-  assert.match(text, /TOMORROW.*\n\* Mia: Park visit: Morning in the park; nothing extra to bring\nNothing extra to bring or do\./);
+  assert.match(text, /TOMORROW.*\n\* Mia: Park visit\n/);
+  assert.doesNotMatch(text, /nothing extra/i);
 });
 
 test("links: kept from HTML emails, and only links that are really in the email survive", async () => {
@@ -580,5 +581,6 @@ test("an undated to-do without a link is kept, with no 'when' question", () => {
 test("event notes that only repeat the title are hidden", async () => {
   const { usefulNotes } = await import("../src/notes.ts");
   assert.equal(usefulNotes("Birthday in class: Eva Leonor", "Celebrating Eva Leonor's 4th birthday in class."), null);
-  assert.equal(usefulNotes("Park visit", "Morning at the park; nothing extra to bring"), "Morning at the park; nothing extra to bring");
+  assert.equal(usefulNotes("Park visit", "Packed lunch needed; nothing else to bring"), "Packed lunch needed");
+  assert.equal(usefulNotes("Park visit", "Park visit in the morning; nothing extra to bring", "parc de Bulowsvej"), null);
 });

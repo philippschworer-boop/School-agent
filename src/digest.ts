@@ -61,11 +61,9 @@ export function renderDigest(input: DigestInput): string {
   out.push("", `TOMORROW, ${pretty(tomorrow).toUpperCase()}`);
   for (const c of tomorrowEvents) {
     const time = c.all_day ? "" : ` ${c.start_time}${c.end_time ? `-${c.end_time}` : ""}`;
-    out.push(`* ${who(c.child)}${c.topic}${time}${c.location ? `, ${c.location}` : ""}${usefulNotes(c.topic, c.notes) ? `: ${usefulNotes(c.topic, c.notes)}` : ""}`);
+    out.push(`* ${who(c.child)}${c.topic}${time}${c.location ? `, ${c.location}` : ""}${usefulNotes(c.topic, c.notes, c.location) ? `: ${usefulNotes(c.topic, c.notes, c.location)}` : ""}`);
   }
-  if (tomorrowItems.length === 0) {
-    out.push(tomorrowEvents.length ? "Nothing extra to bring or do." : "Nothing special planned and nothing extra to prepare.");
-  }
+  if (tomorrowItems.length === 0 && tomorrowEvents.length === 0) out.push("Nothing special planned.");
   for (const [child, items] of byChild(tomorrowItems)) {
     out.push(`${child}:`);
     for (const p of items) out.push(`  ${prepLine(p)}`);
