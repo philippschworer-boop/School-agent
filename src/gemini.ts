@@ -6,7 +6,7 @@ import { Extraction } from "./schema.ts";
 import { extractionJsonSchema } from "./claude-code.ts";
 
 /** On the Gemini free tier. Override with GEMINI_MODEL. */
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export class GeminiError extends Error {}
 

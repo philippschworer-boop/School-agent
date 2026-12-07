@@ -104,7 +104,7 @@ The model, one of three ways:
   it calls Claude Opus 5.5 directly. Billed per use on the Claude Console.
 - **Gemini (free tier).** Set `GEMINI_API_KEY` from
   [Google AI Studio](https://aistudio.google.com/apikey). It wins over the others
-  when set, and uses `gemini-2.5-flash` unless `GEMINI_MODEL` says otherwise.
+  when set, and uses `gemini-3.5-flash-lite` unless `GEMINI_MODEL` says otherwise.
   Force a choice with `LLM_BACKEND=api|claude-code|gemini`.
 
 For Gmail, turn on IMAP, create an App Password, and ideally add a filter that
