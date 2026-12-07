@@ -7,6 +7,7 @@ import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate } from "../src/dates.ts";
 import { runAndSave } from "../src/service.ts";
 import { loadDone, saveDone } from "../src/store.ts";
+import { addSubscription, removeSubscription, sendReminder, vapidKeys } from "../src/push.ts";
 import { requireSession } from "./session.ts";
 
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
@@ -58,4 +59,29 @@ export async function setDone(id: string, done: boolean): Promise<boolean> {
     console.error("Saving a tick failed:", e);
     return false;
   }
+}
+
+/** The public half of the app's push keys, which the phone needs to subscribe. */
+export async function pushPublicKey(): Promise<string> {
+  await requireSession();
+  return (await vapidKeys()).publicKey;
+}
+
+type Sub = { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+
+export async function subscribePush(sub: Sub): Promise<boolean> {
+  await requireSession();
+  if (!sub.endpoint?.startsWith("https://") || !sub.keys?.p256dh || !sub.keys.auth) return false;
+  await addSubscription({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, addedAt: new Date().toISOString() });
+  return true;
+}
+
+export async function unsubscribePush(endpoint: string): Promise<void> {
+  await requireSession();
+  await removeSubscription(endpoint);
+}
+
+export async function testPush(): Promise<number> {
+  await requireSession();
+  return sendReminder({ title: "School reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge at 7 AM on days with something special." });
 }

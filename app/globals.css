@@ -207,3 +207,7 @@ label.reread { display: flex; gap: 8px; align-items: center; color: var(--muted)
 .login { max-width: 360px; margin: 18vh auto 0; padding: 0 16px; }
 .login h1 { font-size: 1.6rem; letter-spacing: -0.02em; }
 .login form { display: flex; flex-direction: column; gap: 10px; }
+
+section.card.reminders .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+section.card.reminders p { margin: 0 0 10px; }
+section.card.reminders .row p { margin: 0; }

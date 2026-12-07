@@ -584,3 +584,15 @@ test("event notes that only repeat the title are hidden", async () => {
   assert.equal(usefulNotes("Park visit", "Packed lunch needed; nothing else to bring"), "Packed lunch needed");
   assert.equal(usefulNotes("Park visit", "Park visit in the morning; nothing extra to bring", "parc de Bulowsvej"), null);
 });
+
+test("phone reminder: events then things to pack, and quiet on an ordinary day", async () => {
+  const { reminderFor } = await import("../src/push.ts");
+  const ev = { topic: "Park visit", kind: "trip" as const, child: null, date: "2026-12-08", all_day: true, start_time: null, end_time: null, location: "parc", notes: "nothing extra to bring", date_certainty: "explicit" as const, source: "m1", quote: "q" };
+  const item = { category: "bring" as const, what: "pack wellies", child: null, due_date: "2026-12-08", due_time: null, date_certainty: "explicit" as const, owner: "parent" as const, source: "m1", quote: "q" };
+  const record = { digestDate: DAY, tomorrow: "2026-12-08", createdAt: "", messages: [], calendarPlan: [], notes: [], subject: "", text: "",
+    extraction: { today: [], prep: [item], calendar: [ev], needs_confirmation: [], ignored_sources: [] } };
+  const r = reminderFor(record as never, "2026-12-08", "evening");
+  assert.match(r!.title, /Tomorrow/);
+  assert.equal(r!.body, "Park visit\nPack wellies");
+  assert.equal(reminderFor(record as never, "2026-12-09", "morning"), null);
+});

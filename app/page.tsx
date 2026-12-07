@@ -3,6 +3,7 @@ import { isIsoDate, localDate, pretty } from "../src/dates.ts";
 import { listDigestDates, loadDigest, loadDone } from "../src/store.ts";
 import { logout } from "./actions.ts";
 import { DigestView } from "./DigestView.tsx";
+import { PushToggle } from "./PushToggle.tsx";
 import { RunForm } from "./RunForm.tsx";
 import { requireSession } from "./session.ts";
 
@@ -38,6 +39,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <p className="meta">No digest for {pretty(date)} yet. Open "Update now" below to read that day's mail.</p>
         </section>
       )}
+
+      <PushToggle />
 
       <details className="panel">
         <summary>Update now or see an earlier day</summary>

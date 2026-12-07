@@ -1,0 +1,78 @@
+// Phone reminders through Web Push: the browser (or the app added to the
+// home screen) subscribes once, and the cron jobs send short notices.
+
+import { generateVAPIDKeys, sendNotification } from "web-push";
+import { pretty } from "./dates.ts";
+import type { DigestRecord } from "./pipeline.ts";
+import { sentence, usefulNotes } from "./notes.ts";
+import { loadPush, savePush, type PushState } from "./store.ts";
+
+export interface Reminder {
+  title: string;
+  body: string;
+}
+
+/** The app's push keys, made and saved the first time they are needed. */
+export async function vapidKeys(): Promise<{ publicKey: string; privateKey: string }> {
+  const state = await loadPush();
+  if (state.vapid) return state.vapid;
+  const vapid = generateVAPIDKeys();
+  await savePush({ ...state, vapid });
+  return vapid;
+}
+
+export async function addSubscription(sub: PushState["subscriptions"][number]): Promise<void> {
+  await vapidKeys();
+  const state = await loadPush();
+  const others = state.subscriptions.filter((s) => s.endpoint !== sub.endpoint);
+  await savePush({ ...state, subscriptions: [...others, sub] });
+}
+
+export async function removeSubscription(endpoint: string): Promise<void> {
+  const state = await loadPush();
+  await savePush({ ...state, subscriptions: state.subscriptions.filter((s) => s.endpoint !== endpoint) });
+}
+
+/** Sends to every subscribed phone; drops phones that have unsubscribed. Returns how many got it. */
+export async function sendReminder(reminder: Reminder): Promise<number> {
+  const state = await loadPush();
+  if (!state.vapid || state.subscriptions.length === 0) return 0;
+  const options = { vapidDetails: { subject: "https://schoolagentphlf.vercel.app", ...state.vapid }, TTL: 6 * 3600 };
+  const gone: string[] = [];
+  let sent = 0;
+  await Promise.all(
+    state.subscriptions.map(async (s) => {
+      try {
+        await sendNotification(s, JSON.stringify({ ...reminder, url: "/" }), options);
+        sent++;
+      } catch (e) {
+        const status = (e as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) gone.push(s.endpoint);
+        else console.error("Push failed:", status ?? e);
+      }
+    }),
+  );
+  if (gone.length) await savePush({ ...state, subscriptions: state.subscriptions.filter((s) => !gone.includes(s.endpoint)) });
+  return sent;
+}
+
+/**
+ * What to say about a given day: its events first, then what to pack.
+ * Returns null on an ordinary day, so the phone stays quiet.
+ */
+export function reminderFor(record: DigestRecord, day: string, when: "evening" | "morning"): Reminder | null {
+  const x = record.extraction;
+  const events = x.calendar.filter((c) => c.date === day);
+  const items = x.prep.filter((p) => p.due_date === day);
+  if (events.length === 0 && items.length === 0) return null;
+  const lines = [
+    ...events.map((c) => {
+      const note = usefulNotes(c.topic, c.notes, c.location);
+      const time = c.all_day ? "" : ` ${c.start_time}`;
+      return `${c.topic}${time}${note ? `: ${note}` : ""}`;
+    }),
+    ...items.map((p) => sentence(p.what)),
+  ];
+  const head = when === "evening" ? `Tomorrow, ${pretty(day)}` : "Today at school";
+  return { title: head, body: lines.join("\n") };
+}

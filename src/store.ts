@@ -97,3 +97,19 @@ export async function loadDone(): Promise<string[]> {
 export async function saveDone(ids: string[]): Promise<void> {
   await writeVersion(DONE, JSON.stringify(ids.slice(-1000)));
 }
+
+const PUSH = "push/";
+
+export interface PushState {
+  /** Keys that identify this app to the phone's push service. Made on first use. */
+  vapid: { publicKey: string; privateKey: string } | null;
+  subscriptions: { endpoint: string; keys: { p256dh: string; auth: string }; addedAt: string }[];
+}
+
+export async function loadPush(): Promise<PushState> {
+  return (await readLatest<PushState>(PUSH)) ?? { vapid: null, subscriptions: [] };
+}
+
+export async function savePush(state: PushState): Promise<void> {
+  await writeVersion(PUSH, JSON.stringify(state));
+}
