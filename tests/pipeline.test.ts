@@ -553,3 +553,15 @@ test("start over forgets memory and reads a month back", async () => {
   assert.equal(next.prep.length, 0);
   assert.equal(next.processed.length, 0);
 });
+
+test("an undated to-do with a link is kept as a to-do, not turned into a question", () => {
+  const m = { id: "m_doc", kind: "email" as const, sentAt: `${DAY}T08:00:00Z`, from: "t@lfph.example", subject: "Programme", body: "Merci de vous inscrire via ce lien https://docs.example/d/1 pour le petit-déjeuner" };
+  const raw = {
+    today: [], calendar: [], needs_confirmation: [], ignored_sources: [],
+    prep: [{ category: "do" as const, what: "Write what you bring for the Christmas breakfast", child: null, due_date: null, due_time: null, date_certainty: "unclear" as const, owner: "parent" as const, link: "https://docs.example/d/1", source: m.id, quote: "Merci de vous inscrire via ce lien" }],
+  };
+  const { extraction } = guard(raw, [m], TZ);
+  assert.equal(extraction.prep.length, 1);
+  assert.equal(extraction.prep[0].link, "https://docs.example/d/1");
+  assert.equal(extraction.needs_confirmation.length, 0);
+});

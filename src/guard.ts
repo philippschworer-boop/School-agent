@@ -59,7 +59,8 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
       p.due_date = null;
       p.due_time = null;
       p.date_certainty = "unclear";
-      askAbout(p.source, p.quote, p.child, `When is "${p.what}" needed?`, "The message does not give a clear date.", p.link);
+      // A task done on a web page (fill in a shared doc) is shown under its link; asking "by when" adds nothing.
+      if (!p.link) askAbout(p.source, p.quote, p.child, `When is "${p.what}" needed?`, "The message does not give a clear date.");
     }
     const key = `${norm(p.child ?? "")}|${norm(p.what)}|${p.due_date}`;
     if (seenPrep.has(key)) return false;
