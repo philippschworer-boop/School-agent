@@ -4,6 +4,7 @@ import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate, pretty } from "../src/dates.ts";
 import { forFamily, getClass, OWNER } from "../src/families.ts";
 import { localize } from "../src/translate.ts";
+import { classTitle } from "../src/classname.ts";
 import { listDigestDates, loadDigest, loadTicks } from "../src/store.ts";
 import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./actions.ts";
 import { words } from "./i18n.ts";
@@ -17,13 +18,6 @@ import { hasSessionCookie, homeKey, ownerChild, requireSession } from "./session
 export const dynamic = "force-dynamic";
 // "Update now" reads the mailbox and calls the model inside this route's server action.
 export const maxDuration = 300;
-
-/** "MS-B · Prins Henriks Skole", from CLASS_NAME and SCHOOL_NAME. */
-function classTitle(): string {
-  const cls = process.env.CLASS_NAME?.trim() || "MS-B";
-  const school = process.env.SCHOOL_NAME?.trim() || "Prins Henriks Skole";
-  return `${cls} · ${school}`;
-}
 
 type Params = { date?: string; welcome?: string; k?: string };
 
@@ -76,7 +70,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome={Boolean(welcome)} />
 
       {record ? (
-        <DigestView record={localize(forFamily(record, family.child), lang)} done={new Set(ticks)} lang={lang} />
+        <DigestView record={localize(forFamily(record, family.child), lang)} done={new Set(ticks)} lang={lang} feed={`${host}/api/calendar/${homeKey(family.id)}.ics`} />
       ) : (
         <section className="card">
           <p className="meta">{w.nothingYet}</p>

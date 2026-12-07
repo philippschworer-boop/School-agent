@@ -253,7 +253,7 @@ section.hero details.src[open] { background: rgba(255, 255, 255, 0.12); border-l
 section.hero details.src blockquote { color: var(--hero-ink); }
 section.hero .src-title { color: var(--hero-muted); }
 details.src > summary::before, details.src > summary::after { content: none !important; display: none !important; }
-span.item-actions { display: flex; }
+span.item-actions { display: inline; margin-left: 2px; }
 .item-actions details.src { margin-left: 0; }
 .item-actions details.src[open] { flex-basis: 100%; }
 ol.timeline ul li { align-items: flex-start; }
@@ -268,3 +268,5 @@ ol.steps li::before {
 }
 .hint { color: var(--muted); font-size: 0.85rem; margin: -6px 0 8px; }
 header.top .sub strong { color: var(--ink); font-weight: 600; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+a.cal-all { font-size: 0.85rem; font-weight: 600; text-decoration: none; color: var(--accent); white-space: nowrap; }

@@ -70,7 +70,7 @@ function fold(line: string): string {
   return out.join("\r\n");
 }
 
-export function buildIcs(e: IcsEvent, timeZone: string, now = new Date()): string {
+function vevent(e: IcsEvent, timeZone: string, now: Date): string[] {
   const uid = createHash("sha256").update(`${e.date}|${e.title}`).digest("hex").slice(0, 16);
   const when = e.start
     ? (() => {
@@ -79,12 +79,7 @@ export function buildIcs(e: IcsEvent, timeZone: string, now = new Date()): strin
         return [`DTSTART:${stamp(start)}`, `DTEND:${stamp(end > start ? end : new Date(start.getTime() + 60 * 60000))}`];
       })()
     : [`DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`, `DTEND;VALUE=DATE:${addDays(e.date, 1).replace(/-/g, "")}`];
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//school-digest//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
+  return [
     "BEGIN:VEVENT",
     `UID:${uid}@school-digest`,
     `DTSTAMP:${stamp(now)}`,
@@ -93,6 +88,20 @@ export function buildIcs(e: IcsEvent, timeZone: string, now = new Date()): strin
     ...(e.location ? [`LOCATION:${escape(e.location)}`] : []),
     ...(e.notes ? [`DESCRIPTION:${escape(e.notes)}`] : []),
     "END:VEVENT",
+  ];
+}
+
+/** A calendar file with one or more events; `name` makes it a named, refreshing feed. */
+export function buildIcs(events: IcsEvent | IcsEvent[], timeZone: string, now = new Date(), name?: string): string {
+  const list = Array.isArray(events) ? events : [events];
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//school-digest//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    ...(name ? [`X-WR-CALNAME:${escape(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"] : []),
+    ...list.flatMap((e) => vevent(e, timeZone, now)),
     "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";

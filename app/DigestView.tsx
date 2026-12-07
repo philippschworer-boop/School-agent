@@ -3,7 +3,7 @@ import { addDays, pretty } from "../src/dates.ts";
 import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
-import { icsQuery } from "../src/ics.ts";
+import { CalendarButton } from "./CalendarButton.tsx";
 import { englishOf } from "../src/translate.ts";
 import { iconFor } from "../src/icons.ts";
 import { sentence, usefulNotes } from "../src/notes.ts";
@@ -28,16 +28,6 @@ function OpenLink({ href, label }: { href: string | null | undefined; label: str
   return (
     <a className="open" href={href} target="_blank" rel="noopener noreferrer">
       {label}
-    </a>
-  );
-}
-
-function AddToCalendar({ c, label, notes }: { c: DigestRecord["extraction"]["calendar"][number]; label: string; notes: string | null }) {
-  if (!c.date) return null;
-  const href = `/api/ics?${icsQuery({ title: c.topic, date: c.date, start: c.all_day ? null : c.start_time, end: c.all_day ? null : c.end_time, location: c.location, notes })}`;
-  return (
-    <a className="open cal" href={href}>
-      📅 {label}
     </a>
   );
 }
@@ -69,7 +59,7 @@ function planLabel(s: PlanStep): string | null {
   return null;
 }
 
-export function DigestView({ record, done, lang = "en" }: { record: DigestRecord; done: Set<string>; lang?: Lang }) {
+export function DigestView({ record, done, lang = "en", feed }: { record: DigestRecord; done: Set<string>; lang?: Lang; feed?: string }) {
   const w = words(lang);
   const loc = locale(lang);
   const x = record.extraction;
@@ -176,7 +166,6 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                     {meta.length > 0 && <div className="meta">{meta.join(" · ")}</div>}
                     <div className="item-actions">
                       <OpenLink href={c.link} label={w.open} />
-                      <AddToCalendar c={c} label={w.addToCalendar} notes={n} />
                       <Source quote={c.quote} title={sourceTitle.get(c.source)} label={w.source} />
                     </div>
                   </div>
@@ -262,7 +251,10 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
 
       {coming.length > 0 && (
         <section className="card">
-          <h2>{w.comingUp}</h2>
+          <div className="card-head">
+            <h2>{w.comingUp}</h2>
+            {feed ? <CalendarButton feed={feed} label={w.addToCalendar} /> : null}
+          </div>
           <p className="hint">{w.comingUpHint}</p>
           <ol className="timeline">
             {coming.map(([date, lines]) => (
@@ -283,7 +275,6 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                         {r.detail ? <span className="meta"> · {r.detail}</span> : null}
                         <span className="item-actions">
                           <OpenLink href={r.link} label={w.open} />
-                          {r.event ? <AddToCalendar c={r.event} label={w.addToCalendar} notes={r.detail} /> : null}
                           <Source quote={r.quote} title={sourceTitle.get(r.source)} label={w.source} />
                         </span>
                       </span>
