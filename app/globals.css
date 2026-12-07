@@ -105,3 +105,7 @@ details ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size
 .login form { display: flex; flex-direction: column; gap: 10px; }
 
 label.reread { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 0.9em; }
+
+ul.days .day { font-weight: 600; margin-bottom: 2px; }
+ul.days ul { margin: 0; padding-left: 18px; }
+ul.days ul li { border: 0; padding: 2px 0; }

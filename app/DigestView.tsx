@@ -39,19 +39,20 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
   ]);
   const tomorrowItems = x.prep.filter((p) => p.due_date === record.tomorrow);
   const tomorrowEvents = x.calendar.filter((c) => c.date === record.tomorrow);
-  const coming = [
-    ...x.prep
-      .filter((p) => p.due_date && p.due_date > record.tomorrow && p.due_date <= horizon)
-      .map((p) => ({ date: p.due_date!, child: p.child, text: `${VERB[p.category]}: ${p.what}`, link: p.link ?? null })),
-    ...x.calendar
-      .filter((c) => c.date && c.date > record.tomorrow && c.date <= horizon)
-      .map((c) => ({
-        date: c.date!,
-        child: c.child,
-        text: `${c.topic}${c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}`,
-        link: c.link ?? null,
-      })),
-  ].sort((a, b) => a.date.localeCompare(b.date));
+  // One entry per day: what happens that day first, then what to bring or do for it.
+  type Line = { child: string | null; text: string; detail: string | null; link: string | null };
+  const days = new Map<string, Line[]>();
+  const add = (date: string, line: Line) => days.set(date, [...(days.get(date) ?? []), line]);
+  for (const c of x.calendar) {
+    if (!c.date || c.date <= record.tomorrow || c.date > horizon) continue;
+    const time = c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`;
+    add(c.date, { child: c.child, text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`, detail: c.notes || null, link: c.link ?? null });
+  }
+  for (const p of x.prep) {
+    if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon) continue;
+    add(p.due_date, { child: p.child, text: `${VERB[p.category]}: ${p.what}`, detail: null, link: p.link ?? null });
+  }
+  const coming = [...days].sort(([a], [b]) => a.localeCompare(b));
   // Everything a parent has to do (sign, pay, fill in, reply), plus any shared doc or sign-up page.
   // Tomorrow's to-dos are left out: they already have their own checklist above.
   const ACTIONS: PrepItem["category"][] = ["sign", "pay", "do", "deadline"];
@@ -159,20 +160,27 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
       {coming.length > 0 && (
         <section className="card">
           <h2>Coming up</h2>
-          <ul className="plain">
-            {coming.map((r, i) => (
-              <li key={i}>
-                <span className="when">{pretty(r.date)}</span>
-                {r.child ? <strong>{r.child}: </strong> : null}
-                {r.text}
-                {r.link ? (
-                  <>
-                    {" "}
-                    <a href={r.link} target="_blank" rel="noopener noreferrer">
-                      Open link
-                    </a>
-                  </>
-                ) : null}
+          <ul className="plain days">
+            {coming.map(([date, lines]) => (
+              <li key={date}>
+                <div className="day">{pretty(date)}</div>
+                <ul>
+                  {lines.map((r, i) => (
+                    <li key={i}>
+                      {r.child ? <strong>{r.child}: </strong> : null}
+                      {r.text}
+                      {r.link ? (
+                        <>
+                          {" "}
+                          <a href={r.link} target="_blank" rel="noopener noreferrer">
+                            Open link
+                          </a>
+                        </>
+                      ) : null}
+                      {r.detail ? <div className="quote">{r.detail}</div> : null}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>
