@@ -35,6 +35,39 @@ export interface ImapConfig {
 
 /** Read-only: opens the mailbox without marking anything as seen. */
 export async function loadFromImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<SchoolMessage[]> {
+  try {
+    return await readImap(cfg, w, senders);
+  } catch (e) {
+    throw new Error(imapErrorMessage(e, cfg));
+  }
+}
+
+/** imapflow reports most server refusals as a bare "Command failed"; name the real cause. */
+export function imapErrorMessage(e: unknown, cfg: Pick<ImapConfig, "host" | "mailbox">): string {
+  const err = (e ?? {}) as {
+    message?: string;
+    authenticationFailed?: boolean;
+    serverResponseCode?: string;
+    responseText?: string;
+    mailboxMissing?: boolean;
+    code?: string;
+  };
+  const server = err.responseText ? ` Gmail said: "${err.responseText}".` : "";
+  if (err.authenticationFailed || err.serverResponseCode === "AUTHENTICATIONFAILED") {
+    return `Mail login failed for ${cfg.host}.${server} Check IMAP_USER and IMAP_PASSWORD in Vercel: IMAP_PASSWORD must be a Google app password (16 letters), and the project must be redeployed after changing it.`;
+  }
+  if (err.mailboxMissing || err.serverResponseCode === "NONEXISTENT") {
+    return `Mailbox "${cfg.mailbox}" was not found.${server} Set IMAP_MAILBOX to INBOX or an existing Gmail label.`;
+  }
+  if (err.code === "ENOTFOUND" || err.code === "ECONNREFUSED" || err.code === "ETIMEDOUT") {
+    return `Could not reach the mail server ${cfg.host} (${err.code}).`;
+  }
+  const base = err.message ?? String(e);
+  const extra = [err.serverResponseCode, err.responseText].filter(Boolean).join(": ");
+  return `Mail error: ${base}${extra ? ` (${extra})` : ""}`;
+}
+
+async function readImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<SchoolMessage[]> {
   const client = new ImapFlow({
     host: cfg.host,
     port: cfg.port,

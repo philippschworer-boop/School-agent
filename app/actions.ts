@@ -36,6 +36,7 @@ export async function runNow(_prev: string | null, form: FormData): Promise<stri
   try {
     await saveDigest(await runDigest(cfg, date));
   } catch (e) {
+    console.error("Run now failed:", e);
     return e instanceof Error ? e.message : String(e);
   }
   redirect(`/?date=${date}`);

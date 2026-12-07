@@ -294,3 +294,17 @@ test("cron requests need the exact bearer secret, and a secret must be set", () 
   assert.ok(!validCronRequest("Bearer ", ""));
   assert.ok(!validCronRequest("Bearer undefined", undefined));
 });
+
+test("imap errors name the real cause", async () => {
+  const { imapErrorMessage } = await import("../src/ingest/sources.ts");
+  const cfg = { host: "imap.gmail.com", mailbox: "INBOX" };
+  const auth = imapErrorMessage(
+    Object.assign(new Error("Command failed"), { authenticationFailed: true, responseText: "Invalid credentials (Failure)" }),
+    cfg,
+  );
+  assert.match(auth, /Mail login failed/);
+  assert.match(auth, /Invalid credentials/);
+  const box = imapErrorMessage(Object.assign(new Error("Command failed"), { mailboxMissing: true }), cfg);
+  assert.match(box, /Mailbox "INBOX" was not found/);
+  assert.match(imapErrorMessage(new Error("Command failed"), cfg), /^Mail error: Command failed/);
+});
