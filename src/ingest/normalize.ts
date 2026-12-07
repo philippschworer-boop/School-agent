@@ -49,6 +49,11 @@ function htmlToText(html: string): string {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|tr|h\d)>/gi, "\n")
     .replace(/<li[^>]*>/gi, "- ")
+    // Keep link targets: a shared doc or sign-up sheet is often the point of the email.
+    .replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, label: string) => {
+      const text = label.replace(/<[^>]+>/g, "").trim();
+      return /^https?:/i.test(href) && !text.includes(href) ? `${text} (${href})` : text || href;
+    })
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
@@ -58,11 +63,27 @@ function htmlToText(html: string): string {
     .replace(/&amp;/g, "&");
 }
 
+/** http(s) links in an HTML body, with their visible text, without unsubscribe and tracking-pixel noise. */
+export function htmlLinks(html: string): { text: string; href: string }[] {
+  const out: { text: string; href: string }[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = m[1].replace(/&amp;/g, "&").trim();
+    const text = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    if (!/^https?:\/\//i.test(href) || /unsubscribe|afmeld/i.test(href + text)) continue;
+    if (!out.some((o) => o.href === href)) out.push({ text, href });
+  }
+  return out.slice(0, 20);
+}
+
 export function fromParsed(mail: ParsedMail): SchoolMessage {
   const from = mail.from?.text ?? "";
   const subject = mail.subject ?? "";
-  const raw = mail.text?.trim() ? mail.text : typeof mail.html === "string" ? htmlToText(mail.html) : "";
-  const body = cleanBody(raw);
+  const html = typeof mail.html === "string" ? mail.html : "";
+  const raw = mail.text?.trim() ? mail.text : htmlToText(html);
+  let body = cleanBody(raw);
+  // Plain-text parts often drop link targets ("click here"); add the ones only the HTML has.
+  const missing = htmlLinks(html).filter((l) => !body.includes(l.href));
+  if (missing.length) body += `\n\nLinks in this email:\n${missing.map((l) => `- ${l.text || "link"}: ${l.href}`).join("\n")}`;
   const sentAt = (mail.date ?? new Date(0)).toISOString();
   return { id: stableId(mail.messageId, from, sentAt, body), kind: detectKind(from, subject, body), sentAt, from, subject, body };
 }

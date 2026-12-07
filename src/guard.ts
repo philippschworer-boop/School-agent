@@ -35,9 +35,20 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
     confirmations.push({ question, why, child, source, quote });
   };
 
+  // A link must appear in the email it cites: never show an address the model made up.
+  const checkLink = <T extends { link?: string | null; source: string }>(item: T, what: string) => {
+    if (!item.link) return;
+    const body = byId.get(item.source)?.body ?? "";
+    if (!/^https?:\/\//i.test(item.link) || !body.includes(item.link)) {
+      notes.push(`Removed a link on ${what}: not found in its email.`);
+      item.link = null;
+    }
+  };
+
   const seenPrep = new Set<string>();
   const prep = raw.prep.map((p) => ({ ...p })).filter((p) => {
     if (!known(p.source, `prep "${p.what}"`)) return false;
+    checkLink(p, `"${p.what}"`);
     if (p.date_certainty === "unclear" || !plausible(p.due_date, p.source)) {
       if (p.due_date) notes.push(`Cleared doubtful date ${p.due_date} on "${p.what}".`);
       p.due_date = null;
@@ -54,6 +65,7 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
   const seenCal = new Set<string>();
   const calendar = raw.calendar.map((c) => ({ ...c })).filter((c) => {
     if (!known(c.source, `calendar "${c.topic}"`)) return false;
+    checkLink(c, `"${c.topic}"`);
     // Ambiguous items are surfaced, never scheduled.
     if (c.date === null || c.date_certainty === "unclear" || !plausible(c.date, c.source)) {
       notes.push(`Moved "${c.topic}" from calendar to questions: no reliable date.`);

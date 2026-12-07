@@ -27,7 +27,7 @@ const VERB: Record<PrepItem["category"], string> = {
 
 function prepLine(p: PrepItem): string {
   const time = p.due_time ? ` by ${p.due_time}` : "";
-  return `[ ] ${VERB[p.category]}: ${p.what}${time}`;
+  return `[ ] ${VERB[p.category]}: ${p.what}${time}${p.link ? ` ${p.link}` : ""}`;
 }
 
 const who = (child: string | null) => (child ? `${child}: ` : "");
@@ -94,7 +94,7 @@ export function renderDigest(input: DigestInput): string {
   if (later.length || events.length) {
     out.push("", "COMING UP");
     const rows = [
-      ...later.map((p) => ({ date: p.due_date!, text: `${who(p.child)}${VERB[p.category]}: ${p.what}` })),
+      ...later.map((p) => ({ date: p.due_date!, text: `${who(p.child)}${VERB[p.category]}: ${p.what}${p.link ? ` ${p.link}` : ""}` })),
       ...events.map((c) => ({
         date: c.date!,
         text: `${who(c.child)}${c.topic}${c.all_day ? "" : ` ${c.start_time}${c.end_time ? `-${c.end_time}` : ""}`}`,

@@ -497,3 +497,43 @@ test("tomorrow says what is happening, even when there is nothing to bring", asy
   });
   assert.match(text, /TOMORROW.*\n\* Mia: Park visit: Morning in the park; nothing extra to bring\nNothing extra to bring or do\./);
 });
+
+test("links: kept from HTML emails, and only links that are really in the email survive", async () => {
+  const { parseRawEmail, htmlLinks } = await import("../src/ingest/normalize.ts");
+  const eml = [
+    "From: Lærer <teacher@lfph.example>",
+    "To: parent@example.com",
+    "Subject: Julefrokost",
+    "Date: Mon, 07 Dec 2026 08:00:00 +0100",
+    "Message-ID: <jul@lfph.example>",
+    'Content-Type: multipart/alternative; boundary="b"',
+    "",
+    "--b",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "Skriv i dokumentet hvad I tager med til julefrokosten.",
+    "--b",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    '<p>Skriv i <a href="https://docs.google.com/document/d/abc123/edit">dokumentet</a> hvad I tager med.</p><a href="https://x.example/unsubscribe">Afmeld</a>',
+    "--b--",
+    "",
+  ].join("\r\n");
+  const m = await parseRawEmail(eml);
+  assert.match(m.body, /Links in this email:\n- dokumentet: https:\/\/docs\.google\.com\/document\/d\/abc123\/edit/);
+  assert.doesNotMatch(m.body, /unsubscribe/);
+  assert.equal(htmlLinks('<a href="mailto:x@y">x</a>').length, 0);
+
+  const base = { category: "do" as const, child: null, due_date: "2026-12-10", due_time: null, date_certainty: "explicit" as const, owner: "parent" as const, source: m.id, quote: "Skriv i dokumentet" };
+  const raw = {
+    today: [], calendar: [], needs_confirmation: [], ignored_sources: [],
+    prep: [
+      { ...base, what: "Write in the Christmas breakfast doc", link: "https://docs.google.com/document/d/abc123/edit" },
+      { ...base, what: "Pay for breakfast", link: "https://evil.example/pay" },
+    ],
+  };
+  const { extraction, notes } = guard(raw, [m], "Europe/Copenhagen");
+  assert.equal(extraction.prep[0].link, "https://docs.google.com/document/d/abc123/edit");
+  assert.equal(extraction.prep[1].link, null);
+  assert.ok(notes.some((n) => n.includes("not found in its email")));
+});

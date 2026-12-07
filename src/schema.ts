@@ -52,6 +52,11 @@ export const PrepItem = z.object({
   due_time: LocalTime.nullable(),
   date_certainty: DateCertainty,
   owner: z.enum(["parent", "child", "both"]).describe("Who has to act."),
+  link: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("A web address from the message that this item needs (a shared doc or sign-up sheet to fill in, a payment page), copied exactly. null if none."),
   source: SourceRef,
   quote: z.string().describe("The shortest exact phrase from the message that supports this item."),
 });
@@ -68,6 +73,11 @@ export const CalendarProposal = z.object({
   end_time: LocalTime.nullable(),
   location: z.string().nullable(),
   notes: z.string().describe("What to remember, in one or two lines."),
+  link: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("A web address from the message that this item needs (a shared doc or sign-up sheet to fill in, a payment page), copied exactly. null if none."),
   date_certainty: DateCertainty,
   source: SourceRef,
   quote: z.string(),

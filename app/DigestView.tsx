@@ -40,15 +40,21 @@ export function DigestView({ record }: { record: DigestRecord }) {
   const coming = [
     ...x.prep
       .filter((p) => p.due_date && p.due_date > record.tomorrow && p.due_date <= horizon)
-      .map((p) => ({ date: p.due_date!, child: p.child, text: `${VERB[p.category]}: ${p.what}` })),
+      .map((p) => ({ date: p.due_date!, child: p.child, text: `${VERB[p.category]}: ${p.what}`, link: p.link ?? null })),
     ...x.calendar
       .filter((c) => c.date && c.date > record.tomorrow && c.date <= horizon)
       .map((c) => ({
         date: c.date!,
         child: c.child,
         text: `${c.topic}${c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}`,
+        link: c.link ?? null,
       })),
   ].sort((a, b) => a.date.localeCompare(b.date));
+  // Every shared doc, sign-up sheet or payment page still relevant, dated or not.
+  const links = [
+    ...x.prep.filter((p) => p.link).map((p) => ({ link: p.link!, text: p.what, date: p.due_date, child: p.child })),
+    ...x.calendar.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.topic, date: c.date, child: c.child })),
+  ].filter((l, i, all) => all.findIndex((o) => o.link === l.link) === i);
   const plan = record.calendarPlan.map(planLabel).filter((l): l is string => l !== null);
 
   return (
@@ -66,6 +72,11 @@ export function DigestView({ record }: { record: DigestRecord }) {
                 {c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}
                 {c.location ? ` · ${c.location}` : ""}
                 {c.notes ? <div className="quote">{c.notes}</div> : null}
+                {c.link ? (
+                  <a href={c.link} target="_blank" rel="noopener noreferrer">
+                    Open link
+                  </a>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -85,6 +96,14 @@ export function DigestView({ record }: { record: DigestRecord }) {
                       <span className="tag">{VERB[p.category]}</span>
                       {p.what}
                       {p.due_time ? ` by ${p.due_time}` : ""}
+                      {p.link ? (
+                        <>
+                          {" "}
+                          <a href={p.link} target="_blank" rel="noopener noreferrer">
+                            Open link
+                          </a>
+                        </>
+                      ) : null}
                     </span>
                   </label>
                 </li>
@@ -120,6 +139,31 @@ export function DigestView({ record }: { record: DigestRecord }) {
                 <span className="when">{pretty(r.date)}</span>
                 {r.child ? <strong>{r.child}: </strong> : null}
                 {r.text}
+                {r.link ? (
+                  <>
+                    {" "}
+                    <a href={r.link} target="_blank" rel="noopener noreferrer">
+                      Open link
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {links.length > 0 && (
+        <section className="card">
+          <h2>Links to act on</h2>
+          <ul className="plain">
+            {links.map((l) => (
+              <li key={l.link}>
+                {l.date ? <span className="when">{pretty(l.date)}</span> : null}
+                {l.child ? <strong>{l.child}: </strong> : null}
+                <a href={l.link} target="_blank" rel="noopener noreferrer">
+                  {l.text}
+                </a>
               </li>
             ))}
           </ul>
