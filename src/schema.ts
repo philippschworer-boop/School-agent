@@ -51,6 +51,9 @@ export const PrepItem = z.object({
   due_date: IsoDate.nullable().describe("The day it is needed. null only when date_certainty is unclear."),
   due_time: LocalTime.nullable(),
   date_certainty: DateCertainty,
+  previous_date: IsoDate.nullable()
+    .optional()
+    .describe("Only when this message moves something announced before (postponed, brought forward, changed day): the old date. null otherwise."),
   owner: z.enum(["parent", "child", "both"]).describe("Who has to act."),
   link: z
     .string()
@@ -79,6 +82,9 @@ export const CalendarProposal = z.object({
     .optional()
     .describe("A web address from the message that this item needs (a shared doc or sign-up sheet to fill in, a payment page), copied exactly. null if none."),
   date_certainty: DateCertainty,
+  previous_date: IsoDate.nullable()
+    .optional()
+    .describe("Only when this message moves something announced before (postponed, brought forward, changed day): the old date. null otherwise."),
   source: SourceRef,
   quote: z.string(),
 });

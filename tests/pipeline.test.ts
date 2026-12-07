@@ -348,7 +348,7 @@ test("gemini backend: sends the schema and validates the reply", async () => {
   assert.ok(typeof extract === "function");
 });
 
-test("pdf and text attachments are read into the body; images are reported as unread", async () => {
+test("pdf and text attachments are read into the body; images go to models that can see them", async () => {
   const { parseRawEmail } = await import("../src/ingest/normalize.ts");
   const { attachmentNotes } = await import("../src/pipeline.ts");
   const { readFile } = await import("node:fs/promises");
@@ -361,10 +361,66 @@ test("pdf and text attachments are read into the body; images are reported as un
   assert.deepEqual(m.attachments, [
     { name: "vinterkoncert.pdf", read: true },
     { name: "packing.txt", read: true },
-    { name: "poster.jpg", read: false },
+    { name: "poster.jpg", read: false, media: true },
   ]);
   assert.deepEqual(attachmentNotes([m]).length, 1);
   assert.match(attachmentNotes([m])[0], /poster\.jpg/);
+  assert.deepEqual(attachmentNotes([m], true), []);
+  assert.equal(m.media?.length, 1);
+  assert.equal(m.media?.[0].mimeType, "image/jpeg");
+
+  const { withMedia } = await import("../src/gemini.ts");
+  const parts = withMedia("PROMPT", [m]) as any[];
+  assert.equal(parts[0].text, "PROMPT");
+  assert.match(parts[1].text, new RegExp(`poster\\.jpg" of message ${m.id}`));
+  assert.equal(parts[2].inlineData.mimeType, "image/jpeg");
+  assert.equal(withMedia("PROMPT", []), "PROMPT");
+});
+
+test("a moved event: the newest email wins and the old date is dropped", async () => {
+  const { remember, emptyMemory } = await import("../src/memory.ts");
+  const base = { kind: "trip" as const, child: null, all_day: true, start_time: null, end_time: null, location: null, notes: "", date_certainty: "explicit" as const, quote: "q" };
+  const msg = (id: string, sentAt: string) => ({ id, kind: "email" as const, sentAt, from: "t", subject: id, body: "" });
+  const empty = { today: [], prep: [], calendar: [], needs_confirmation: [], ignored_sources: [] };
+  let mem = remember(emptyMemory(), { ...empty, calendar: [{ ...base, topic: "Park visit", date: "2026-12-08", source: "a" }],
+    prep: [{ category: "bring", what: "Pack a cap for the park visit", child: null, due_date: "2026-12-08", due_time: null, date_certainty: "explicit", owner: "parent", source: "a", quote: "q" }] } as any,
+    [msg("a", "2026-12-01T08:00:00Z")], new Date());
+  mem = remember(mem, { ...empty, calendar: [{ ...base, topic: "Park visit", date: "2026-12-10", previous_date: "2026-12-08", source: "b" }] } as any,
+    [msg("b", "2026-12-07T08:00:00Z")], new Date());
+  assert.deepEqual(mem.calendar.map((c) => c.date), ["2026-12-10"]);
+  assert.equal(mem.prep.length, 0);
+});
+
+test("the prompt lists what earlier emails announced, so moves can be spotted", () => {
+  const p = buildUserPrompt(DAY, family, [], [{ date: "2026-12-08", topic: "Park visit", child: null }]);
+  assert.match(p, /Already announced/);
+  assert.match(p, /2026-12-08: Park visit/);
+});
+
+test("Sunday overview lists each school day that has something", async () => {
+  const { weekReminderFor } = await import("../src/push.ts");
+  const ev = (topic: string, date: string) => ({ topic, date, all_day: true, start_time: null, kind: "event", child: null, notes: "", source: "a", quote: "q" });
+  const record = { extraction: { today: [], needs_confirmation: [], ignored_sources: [],
+    calendar: [ev("Park visit", "2026-12-08"), ev("Christmas party", "2026-12-11")],
+    prep: [{ what: "pack a cap", due_date: "2026-12-08", child: null }] } } as any;
+  const r = weekReminderFor(record, "2026-12-07", "en")!;
+  assert.equal(r.title, "This week at school");
+  assert.deepEqual(r.body.split("\n"), ["Tue: Park visit · Pack a cap", "Fri: Christmas party"]);
+  assert.match(weekReminderFor(record, "2026-12-07", "fr")!.body, /^Mar\.?: Park visit/);
+  assert.equal(weekReminderFor(record, "2026-12-14", "en"), null);
+});
+
+test("add to calendar: timed events in local time, all-day events as dates", async () => {
+  const { buildIcs, icsQuery, parseIcsQuery } = await import("../src/ics.ts");
+  const e = parseIcsQuery(new URLSearchParams(icsQuery({ title: "Park visit, parc", date: "2026-12-08", start: "09:30", location: "Bulowsvej" })))!;
+  const timed = buildIcs(e, "Europe/Copenhagen");
+  assert.match(timed, /DTSTART:20261208T083000Z/);
+  assert.match(timed, /DTEND:20261208T093000Z/);
+  assert.match(timed, /SUMMARY:Park visit\\, parc/);
+  const allDay = buildIcs({ title: "Christmas party", date: "2026-12-31" }, "Europe/Copenhagen");
+  assert.match(allDay, /DTSTART;VALUE=DATE:20261231/);
+  assert.match(allDay, /DTEND;VALUE=DATE:20270101/);
+  assert.equal(parseIcsQuery(new URLSearchParams("t=x&d=tomorrow")), null);
 });
 
 test("labels skip the sender filter; INBOX keeps it", async () => {

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Extraction } from "./schema.ts";
-import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt.ts";
+import { SYSTEM_PROMPT, buildUserPrompt, type KnownEvent } from "./prompt.ts";
 import { extractWithClaudeCode } from "./claude-code.ts";
 import { extractWithGemini } from "./gemini.ts";
 import type { FamilyContext, SchoolMessage } from "./types.ts";
@@ -20,6 +20,8 @@ export interface ExtractOptions {
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   client?: Pick<Anthropic, "beta">;
+  /** Events already remembered from earlier emails, so the model can tell when one moves. */
+  known?: KnownEvent[];
 }
 
 export class ExtractionError extends Error {}
@@ -37,10 +39,10 @@ export async function extract(
 ): Promise<Extraction> {
   if (messages.length === 0) return emptyExtraction();
   if (opts.backend === "claude-code") {
-    return extractWithClaudeCode(SYSTEM_PROMPT, buildUserPrompt(digestDate, family, messages), { model: opts.model });
+    return extractWithClaudeCode(SYSTEM_PROMPT, buildUserPrompt(digestDate, family, messages, opts.known), { model: opts.model });
   }
   if (opts.backend === "gemini") {
-    return extractWithGemini(SYSTEM_PROMPT, buildUserPrompt(digestDate, family, messages), { model: opts.model });
+    return extractWithGemini(SYSTEM_PROMPT, buildUserPrompt(digestDate, family, messages, opts.known), { model: opts.model }, messages);
   }
   const client = opts.client ?? new Anthropic();
 
@@ -53,7 +55,7 @@ export async function extract(
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: buildUserPrompt(digestDate, family, messages) }],
+    messages: [{ role: "user", content: buildUserPrompt(digestDate, family, messages, opts.known) }],
   });
 
   if (response.stop_reason === "refusal") {

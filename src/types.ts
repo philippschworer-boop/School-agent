@@ -12,7 +12,19 @@ export interface SchoolMessage {
   /** Plain-text body, quotes and signatures trimmed, followed by the text of readable attachments. */
   body: string;
   /** Attachments found on the message, and whether their text could be read. */
-  attachments?: { name: string; read: boolean }[];
+  attachments?: { name: string; read: boolean; media?: boolean }[];
+  /**
+   * Photos and scanned PDFs with no text, kept as bytes so a model that reads
+   * images (Gemini) can see them. Never saved: only used during one run.
+   */
+  media?: MessageMedia[];
+}
+
+export interface MessageMedia {
+  name: string;
+  mimeType: string;
+  /** base64 */
+  data: string;
 }
 
 export interface Child {

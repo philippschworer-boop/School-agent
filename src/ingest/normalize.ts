@@ -105,6 +105,22 @@ export async function attachmentText(a: Pick<Attachment, "content" | "contentTyp
   return text ? text.slice(0, MAX_ATTACHMENT_CHARS) : null;
 }
 
+export const MAX_MEDIA_BYTES = 6_000_000;
+export const MAX_MEDIA_TOTAL = 12_000_000;
+const IMAGE_TYPES: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif",
+};
+
+/** The type to send a photo or scanned PDF as, or null when it is neither. */
+export function mediaType(a: Pick<Attachment, "contentType" | "filename">): string | null {
+  const type = a.contentType.toLowerCase();
+  const ext = (a.filename ?? "").toLowerCase().split(".").pop() ?? "";
+  if (type === "application/pdf" || ext === "pdf") return "application/pdf";
+  if (Object.values(IMAGE_TYPES).includes(type)) return type;
+  if (type === "image/jpg") return "image/jpeg";
+  return IMAGE_TYPES[ext] ?? null;
+}
+
 /** Inline logos and signature images are not attachments anyone sent on purpose. */
 const isDecoration = (a: Attachment) => a.related || (a.contentDisposition === "inline" && a.contentType.startsWith("image/"));
 
@@ -115,11 +131,18 @@ export async function parseRawEmail(source: Buffer | string): Promise<SchoolMess
   if (found.length === 0) return msg;
   const parts: string[] = [];
   msg.attachments = [];
+  let mediaBytes = 0;
   for (const a of found) {
     const name = a.filename ?? a.contentType;
     const text = await attachmentText(a).catch(() => null);
-    msg.attachments.push({ name, read: text !== null });
     if (text) parts.push(`--- Attachment: ${name} ---\n${text}`);
+    const type = text ? null : mediaType(a);
+    const fits = type !== null && a.content.length <= MAX_MEDIA_BYTES && mediaBytes + a.content.length <= MAX_MEDIA_TOTAL;
+    if (fits) {
+      mediaBytes += a.content.length;
+      (msg.media ??= []).push({ name, mimeType: type, data: a.content.toString("base64") });
+    }
+    msg.attachments.push({ name, read: text !== null, ...(fits ? { media: true } : {}) });
   }
   msg.body = [msg.body, ...parts].filter(Boolean).join("\n\n");
   return msg;

@@ -3,6 +3,7 @@
 
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { loadConfig } from "./config.ts";
+import { addDays } from "./dates.ts";
 
 import { forFamily, getClass } from "./families.ts";
 import { localize, type Lang } from "./translate.ts";
@@ -89,8 +90,30 @@ export function reminderFor(record: DigestRecord, day: string, when: "evening" |
   return { title: head, body: lines.join("\n") };
 }
 
+/**
+ * Sunday evening: the school week ahead, one line per day that has something.
+ * `monday` is the first day; the five school days from it are covered.
+ */
+export function weekReminderFor(record: DigestRecord, monday: string, lang: Lang = "en"): Reminder | null {
+  const x = record.extraction;
+  const loc = lang === "fr" ? "fr-FR" : "en-GB";
+  const lines: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    const day = addDays(monday, i);
+    const bits = [
+      ...x.calendar.filter((c) => c.date === day).map((c) => c.topic + (c.all_day || !c.start_time ? "" : ` ${c.start_time}`)),
+      ...x.prep.filter((p) => p.due_date === day).map((p) => sentence(p.what)),
+    ];
+    if (bits.length === 0) continue;
+    const name = new Date(`${day}T12:00:00Z`).toLocaleDateString(loc, { weekday: "short", timeZone: "UTC" });
+    lines.push(`${name.charAt(0).toUpperCase()}${name.slice(1)}: ${[...new Set(bits)].join(" · ")}`);
+  }
+  if (lines.length === 0) return null;
+  return { title: lang === "fr" ? "La semaine à l'école" : "This week at school", body: lines.join("\n") };
+}
+
 /** Sends each family its own reminder about a day: class-wide items plus their own child's. */
-export async function remindFamilies(record: DigestRecord, day: string, when: "evening" | "morning"): Promise<number> {
+export async function remindFamilies(record: DigestRecord, day: string, when: "evening" | "morning" | "week"): Promise<number> {
   const state = await loadPush();
   const families = new Set(state.subscriptions.map(familyOf));
   if (families.size === 0) return 0;
@@ -98,7 +121,8 @@ export async function remindFamilies(record: DigestRecord, day: string, when: "e
   let sent = 0;
   for (const f of cls.families.filter((f) => families.has(f.id))) {
     const lang = f.lang ?? "en";
-    const reminder = reminderFor(localize(forFamily(record, f.child), lang), day, when, lang);
+    const own = localize(forFamily(record, f.child), lang);
+    const reminder = when === "week" ? weekReminderFor(own, day, lang) : reminderFor(own, day, when, lang);
     if (reminder) sent += await sendReminder(reminder, f.id);
   }
   return sent;

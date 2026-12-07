@@ -3,6 +3,7 @@ import { addDays, pretty } from "../src/dates.ts";
 import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
+import { icsQuery } from "../src/ics.ts";
 import { sentence, usefulNotes } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 import { locale, words, type Lang } from "./i18n.ts";
@@ -42,6 +43,28 @@ function OpenLink({ href, label }: { href: string | null | undefined; label: str
   );
 }
 
+function AddToCalendar({ c, label, notes }: { c: DigestRecord["extraction"]["calendar"][number]; label: string; notes: string | null }) {
+  if (!c.date) return null;
+  const href = `/api/ics?${icsQuery({ title: c.topic, date: c.date, start: c.all_day ? null : c.start_time, end: c.all_day ? null : c.end_time, location: c.location, notes })}`;
+  return (
+    <a className="open cal" href={href}>
+      📅 {label}
+    </a>
+  );
+}
+
+/** Tap to see the teacher's own words and which email they came from. */
+function Source({ quote, title, label }: { quote: string | undefined; title: string | undefined; label: string }) {
+  if (!quote) return null;
+  return (
+    <details className="src">
+      <summary aria-label={label}>ⓘ</summary>
+      <blockquote>“{quote}”</blockquote>
+      {title ? <div className="src-title">{title}</div> : null}
+    </details>
+  );
+}
+
 function groupByChild<T extends { child: string | null }>(items: T[]): [string, T[]][] {
   const groups = new Map<string, T[]>();
   for (const i of items) groups.set(i.child ?? "Everyone", [...(groups.get(i.child ?? "Everyone") ?? []), i]);
@@ -72,7 +95,17 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
   const tomorrowItems = x.prep.filter((p) => p.due_date === record.tomorrow);
   const tomorrowEvents = x.calendar.filter((c) => c.date === record.tomorrow);
   // One entry per day: what happens that day first, then what to bring or do for it.
-  type Line = { child: string | null; text: string; detail: string | null; link: string | null; icon: string; todo: boolean };
+  type Line = {
+    child: string | null;
+    text: string;
+    detail: string | null;
+    link: string | null;
+    icon: string;
+    todo: boolean;
+    event?: (typeof x.calendar)[number];
+    quote: string;
+    source: string;
+  };
   const days = new Map<string, Line[]>();
   const add = (date: string, line: Line) => days.set(date, [...(days.get(date) ?? []), line]);
   for (const c of x.calendar) {
@@ -85,11 +118,14 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
       link: c.link ?? null,
       icon: iconFor(c.kind, c.topic),
       todo: false,
+      event: c,
+      quote: c.quote,
+      source: c.source,
     });
   }
   for (const p of x.prep) {
     if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon) continue;
-    add(p.due_date, { child: p.child, text: sentence(p.what), detail: null, link: p.link ?? null, icon: "•", todo: true });
+    add(p.due_date, { child: p.child, text: sentence(p.what), detail: null, link: p.link ?? null, icon: "•", todo: true, quote: p.quote, source: p.source });
   }
   const coming = [...days].sort(([a], [b]) => a.localeCompare(b));
   // Everything a parent has to do (sign, pay, fill in, reply), plus any shared doc or sign-up page.
@@ -104,11 +140,15 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
       link: p.link ?? null,
       date: p.due_date,
       child: p.child,
+      quote: p.quote as string | undefined,
+      source: p.source as string | undefined,
     }));
   const seen = new Set(prepActions.flatMap((a) => (a.link ? [a.link] : [])));
   const linkOnly = [
-    ...x.calendar.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.topic, date: c.date, child: c.child })),
-    ...x.needs_confirmation.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.question, date: null, child: c.child })),
+    ...x.calendar.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.topic, date: c.date, child: c.child, quote: c.quote, source: c.source })),
+    ...x.needs_confirmation
+      .filter((c) => c.link)
+      .map((c) => ({ link: c.link!, text: c.question, date: null, child: c.child, quote: c.quote, source: c.source })),
   ]
     .filter((l) => !seen.has(l.link) && seen.add(l.link))
     .map((l) => ({ ...l, id: checkId(null, null, l.link) }));
@@ -142,7 +182,11 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                       {c.topic}
                     </div>
                     {meta.length > 0 && <div className="meta">{meta.join(" · ")}</div>}
-                    <OpenLink href={c.link} label={w.open} />
+                    <div className="item-actions">
+                      <OpenLink href={c.link} label={w.open} />
+                      <AddToCalendar c={c} label={w.addToCalendar} notes={n} />
+                      <Source quote={c.quote} title={sourceTitle.get(c.source)} label={w.source} />
+                    </div>
                   </div>
                 </li>
               );
@@ -169,6 +213,7 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                           </span>
                         </label>
                         <OpenLink href={p.link} label={w.open} />
+                        <Source quote={p.quote} title={sourceTitle.get(p.source)} label={w.source} />
                       </li>
                     );
                   })}
@@ -215,6 +260,7 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                   </span>
                 </label>
                 <OpenLink href={t.link} label={w.open} />
+                <Source quote={t.quote} title={t.source ? sourceTitle.get(t.source) : undefined} label={w.source} />
               </li>
             ))}
           </ul>
@@ -243,7 +289,12 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                         {who(r.child)}
                         {r.todo ? <span className="bring">{w.toDo}</span> : null}
                         {r.text}
-                        {r.detail ? <span className="meta"> · {r.detail}</span> : null} <OpenLink href={r.link} label={w.open} />
+                        {r.detail ? <span className="meta"> · {r.detail}</span> : null}
+                        <span className="item-actions">
+                          <OpenLink href={r.link} label={w.open} />
+                          {r.event ? <AddToCalendar c={r.event} label={w.addToCalendar} notes={r.detail} /> : null}
+                          <Source quote={r.quote} title={sourceTitle.get(r.source)} label={w.source} />
+                        </span>
                       </span>
                     </li>
                   ))}

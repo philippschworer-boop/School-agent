@@ -4,6 +4,10 @@
 import { GoogleGenAI } from "@google/genai";
 import { Extraction } from "./schema.ts";
 import { extractionJsonSchema } from "./claude-code.ts";
+import type { SchoolMessage } from "./types.ts";
+
+/** A text or inline-file part of a Gemini request. */
+export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
 
 /** On the Gemini free tier. Override with GEMINI_MODEL. */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
@@ -23,14 +27,32 @@ export interface GeminiOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-export async function extractWithGemini(systemPrompt: string, userPrompt: string, opts: GeminiOptions = {}): Promise<Extraction> {
-  return geminiJson(systemPrompt, userPrompt, extractionJsonSchema(), parseGeminiText, opts);
+export async function extractWithGemini(
+  systemPrompt: string,
+  userPrompt: string,
+  opts: GeminiOptions = {},
+  messages: SchoolMessage[] = [],
+): Promise<Extraction> {
+  return geminiJson(systemPrompt, withMedia(userPrompt, messages), extractionJsonSchema(), parseGeminiText, opts);
+}
+
+/** The prompt, followed by each photo or scanned PDF, labelled with the message it came with. */
+export function withMedia(userPrompt: string, messages: SchoolMessage[]): string | GeminiPart[] {
+  const media = messages.flatMap((m) => (m.media ?? []).map((f) => ({ id: m.id, f })));
+  if (media.length === 0) return userPrompt;
+  return [
+    { text: userPrompt },
+    ...media.flatMap(({ id, f }): GeminiPart[] => [
+      { text: `--- Attachment "${f.name}" of message ${id} (${f.mimeType.startsWith("image/") ? "photo" : "scanned PDF"}) ---` },
+      { inlineData: { mimeType: f.mimeType, data: f.data } },
+    ]),
+  ];
 }
 
 /** One JSON answer from Gemini, retrying busy models and falling back to others. */
 export async function geminiJson<T>(
   systemPrompt: string,
-  userPrompt: string,
+  userPrompt: string | GeminiPart[],
   schema: unknown,
   parse: (text: string | undefined, finishReason?: string) => T,
   opts: GeminiOptions = {},
@@ -45,7 +67,7 @@ export async function geminiJson<T>(
       try {
         const response = await client.models.generateContent({
           model,
-          contents: userPrompt,
+          contents: typeof userPrompt === "string" ? userPrompt : [{ role: "user", parts: userPrompt }],
           config: {
             systemInstruction: systemPrompt,
             responseMimeType: "application/json",

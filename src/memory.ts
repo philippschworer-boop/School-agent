@@ -71,8 +71,28 @@ export function remember(memory: Memory, extraction: Extraction, messages: Schoo
   const sentAt = (id: string) => sources[id]?.sentAt ?? "";
 
   let prep = memory.prep;
-  for (const p of extraction.prep) prep = upsert(prep, p, samePrep, sentAt);
   let calendar = memory.calendar;
+  // A moved event or to-do: the newest email wins, so drop what older emails said about the old date.
+  for (const c of extraction.calendar) {
+    if (!c.previous_date || c.previous_date === c.date) continue;
+    const moved = (x: { child: string | null; source: string }, date: string | null, label: string) =>
+      date === c.previous_date &&
+      ((x.child ?? "") === (c.child ?? "") || !x.child || !c.child) &&
+      sentAt(x.source) <= sentAt(c.source) &&
+      (norm(label) === norm(c.topic) || topicSimilarity(label, c.topic) >= 0.5);
+    calendar = calendar.filter((x) => !moved(x, x.date, x.topic));
+    prep = prep.filter((x) => !moved(x, x.due_date, x.what));
+  }
+  for (const p of extraction.prep) {
+    if (p.previous_date && p.previous_date !== p.due_date) {
+      prep = prep.filter(
+        (x) =>
+          !(x.due_date === p.previous_date && sentAt(x.source) <= sentAt(p.source) &&
+            (norm(x.what) === norm(p.what) || topicSimilarity(x.what, p.what) >= 0.6)),
+      );
+    }
+  }
+  for (const p of extraction.prep) prep = upsert(prep, p, samePrep, sentAt);
   for (const c of extraction.calendar) calendar = upsert(calendar, c, sameEvent, sentAt);
   let questions = memory.questions;
   for (const q of extraction.needs_confirmation) questions = upsert(questions, q, sameQuestion, sentAt);

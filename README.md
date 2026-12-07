@@ -205,3 +205,11 @@ For other parents, point the app at a mailbox that only gets school emails: a
 separate Gmail account that your own Gmail forwards school emails to (Settings,
 Forwarding, plus a filter on the school's address), with `IMAP_USER`,
 `IMAP_PASSWORD` (an app password) and `IMAP_MAILBOX=INBOX`.
+
+## Photos, moved dates, sources and calendar
+
+- Photos and scanned PDFs attached to a school email are sent to Gemini with that email, so a flyer or a photographed letter is read too. They are never stored.
+- When an email moves something announced earlier, the newest email wins: the old date is dropped. The model is shown what earlier emails announced so it can spot a change.
+- On Sunday evening the phone reminder is an overview of the week ahead instead of just Monday.
+- Tap ⓘ next to any item to see the teacher's own sentence and which email it came from.
+- "Add to calendar" on each event opens it in the phone's calendar (an .ics file from `/api/ics`).

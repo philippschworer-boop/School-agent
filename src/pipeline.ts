@@ -63,13 +63,14 @@ export async function loadMessages(cfg: Config, window: Window, dir?: string): P
       : ""
     : "";
   const notes = [`Searched "${cfg.imap.mailbox}" for ${range(window)}: ${r.scanned} email(s)${filter}.`];
-  return { messages: r.messages, notes: [...notes, ...attachmentNotes(r.messages)] };
+  return { messages: r.messages, notes: [...notes, ...attachmentNotes(r.messages, cfg.backend === "gemini")] };
 }
 
-export function attachmentNotes(messages: SchoolMessage[]): string[] {
+/** Attachments nobody could read. Photos and scans count as read when the model sees images. */
+export function attachmentNotes(messages: SchoolMessage[], readsMedia = false): string[] {
   return messages.flatMap((m) =>
     (m.attachments ?? [])
-      .filter((a) => !a.read)
+      .filter((a) => !a.read && !(readsMedia && a.media))
       .map((a) => `Could not read the attachment "${a.name}" in "${m.subject || m.from}" (image, scan or unsupported format); check it yourself.`),
   );
 }
@@ -106,7 +107,11 @@ export async function runDigest(
   const skipped = loaded.messages.length - messages.length;
   if (skipped) notes.push(`${messages.length} new, ${skipped} already read on an earlier run.`);
 
-  const raw = await extract(digestDate, cfg.family, messages, { backend: cfg.backend, model: cfg.model });
+  const raw = await extract(digestDate, cfg.family, messages, {
+    backend: cfg.backend,
+    model: cfg.model,
+    known: before.calendar.map(({ date, topic, child }) => ({ date, topic, child })),
+  });
   const { extraction: fresh, notes: guardNotes } = guard(raw, messages, tz);
   const memory = prune(remember(before, fresh, messages, new Date()), digestDate, tz);
 
