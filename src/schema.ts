@@ -72,7 +72,7 @@ export const CalendarProposal = z.object({
   start_time: LocalTime.nullable(),
   end_time: LocalTime.nullable(),
   location: z.string().nullable(),
-  notes: z.string().describe("What to remember, in one or two lines."),
+  notes: z.string().describe("What to remember, in one short line. Empty string when it would only repeat the topic."),
   link: z
     .string()
     .nullable()

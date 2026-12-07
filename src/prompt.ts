@@ -29,7 +29,7 @@ Links:
 
 Calendar:
 - Propose an entry for every dated thing that makes a school day different from a normal one: trips and outings (a park visit, a museum, a walk in the woods), dress-up days, sports or swimming days, items to return on a date, form and payment deadlines, performances, closures, early finishes. Weekly or fortnightly plans from the teacher are a common source: add each dated activity in them.
-- Put in "notes" what the parent needs to know about that day in one line, including when nothing has to be brought ("Park visit in the morning; nothing extra to bring").
+- Put in "notes" what the parent needs to know about that day in one short line, including when nothing has to be brought ("Park visit in the morning; nothing extra to bring"). If the note would only repeat the topic ("Celebrating Eva's birthday in class"), leave notes as an empty string.
 - Use a short, stable "topic" that would be the same if the school sent a reminder about the same event later.
 - Use all_day true unless the message gives a time.
 - Birthdays celebrated in class (a classmate's or the child's own) are events: add one with kind "event" and a topic like "Birthday in class: <name>". Plans for the coming weeks often list them; add every dated one.

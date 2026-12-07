@@ -1,3 +1,4 @@
+import { usefulNotes } from "./notes.ts";
 import { addDays, pretty, weekday } from "./dates.ts";
 import type { PlanStep } from "./calendar/plan.ts";
 import type { Extraction, PrepItem } from "./schema.ts";
@@ -70,7 +71,7 @@ export function renderDigest(input: DigestInput): string {
   out.push("", `TOMORROW, ${pretty(tomorrow).toUpperCase()}`);
   for (const c of tomorrowEvents) {
     const time = c.all_day ? "" : ` ${c.start_time}${c.end_time ? `-${c.end_time}` : ""}`;
-    out.push(`* ${who(c.child)}${c.topic}${time}${c.location ? `, ${c.location}` : ""}${c.notes ? `: ${c.notes}` : ""}`);
+    out.push(`* ${who(c.child)}${c.topic}${time}${c.location ? `, ${c.location}` : ""}${usefulNotes(c.topic, c.notes) ? `: ${usefulNotes(c.topic, c.notes)}` : ""}`);
   }
   if (tomorrowItems.length === 0) {
     out.push(tomorrowEvents.length ? "Nothing extra to bring or do." : "Nothing special planned and nothing extra to prepare.");

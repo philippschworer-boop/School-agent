@@ -3,6 +3,7 @@ import { addDays, pretty } from "../src/dates.ts";
 import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
+import { usefulNotes } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 
 const VERB: Record<PrepItem["category"], string> = {
@@ -46,7 +47,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
   for (const c of x.calendar) {
     if (!c.date || c.date <= record.tomorrow || c.date > horizon) continue;
     const time = c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`;
-    add(c.date, { child: c.child, text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`, detail: c.notes || null, link: c.link ?? null });
+    add(c.date, { child: c.child, text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`, detail: usefulNotes(c.topic, c.notes), link: c.link ?? null });
   }
   for (const p of x.prep) {
     if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon) continue;
@@ -90,7 +91,7 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                 </strong>
                 {c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}
                 {c.location ? ` · ${c.location}` : ""}
-                {c.notes ? <div className="quote">{c.notes}</div> : null}
+                {usefulNotes(c.topic, c.notes) ? <div className="quote">{usefulNotes(c.topic, c.notes)}</div> : null}
                 {c.link ? (
                   <a href={c.link} target="_blank" rel="noopener noreferrer">
                     Open link

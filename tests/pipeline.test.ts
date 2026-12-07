@@ -576,3 +576,9 @@ test("an undated to-do without a link is kept, with no 'when' question", () => {
   assert.equal(extraction.prep.length, 1);
   assert.equal(extraction.needs_confirmation.length, 0);
 });
+
+test("event notes that only repeat the title are hidden", async () => {
+  const { usefulNotes } = await import("../src/notes.ts");
+  assert.equal(usefulNotes("Birthday in class: Eva Leonor", "Celebrating Eva Leonor's 4th birthday in class."), null);
+  assert.equal(usefulNotes("Park visit", "Morning at the park; nothing extra to bring"), "Morning at the park; nothing extra to bring");
+});
