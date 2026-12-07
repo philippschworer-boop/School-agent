@@ -267,3 +267,4 @@ ol.steps li::before {
   background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center;
 }
 .hint { color: var(--muted); font-size: 0.85rem; margin: -6px 0 8px; }
+header.top .sub strong { color: var(--ink); font-weight: 600; }

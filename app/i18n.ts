@@ -6,6 +6,8 @@ export type Lang = "en" | "fr";
 const en = {
   schoolOf: (child: string) => `${child}'s school`,
   updatedDaily: "Updated by itself at 6 PM on school days",
+  calendarOf: (child: string) => `${child}'s calendar`,
+  updatedShort: "updated at 6 PM on school days",
   logout: "Log out",
   welcomeTitle: "Welcome 👋",
   welcomeText:
@@ -73,6 +75,8 @@ export type Words = typeof en;
 const fr: Words = {
   schoolOf: (child) => `L'école de ${child}`,
   updatedDaily: "Mis à jour automatiquement à 18 h les jours d'école",
+  calendarOf: (child) => `Le calendrier de ${child}`,
+  updatedShort: "mis à jour à 18 h les jours d'école",
   logout: "Se déconnecter",
   welcomeTitle: "Bienvenue 👋",
   welcomeText:

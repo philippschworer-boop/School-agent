@@ -18,6 +18,13 @@ export const dynamic = "force-dynamic";
 // "Update now" reads the mailbox and calls the model inside this route's server action.
 export const maxDuration = 300;
 
+/** "MS-B · Prins Henriks Skole", from CLASS_NAME and SCHOOL_NAME. */
+function classTitle(): string {
+  const cls = process.env.CLASS_NAME?.trim() || "MS-B";
+  const school = process.env.SCHOOL_NAME?.trim() || "Prins Henriks Skole";
+  return `${cls} · ${school}`;
+}
+
 type Params = { date?: string; welcome?: string; k?: string };
 
 /** Each family's home-screen app starts from its own link (see /api/manifest). */
@@ -47,8 +54,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     <main>
       <header className="top">
         <div>
-          <h1>{w.schoolOf(family.child)}</h1>
-          <p className="sub">{w.updatedDaily}</p>
+          <h1>{classTitle()}</h1>
+          <p className="sub">
+            <strong>{w.calendarOf(family.child)}</strong> · {w.updatedShort}
+          </p>
         </div>
         <div className="top-actions">
           <form action={switchLanguage}>
