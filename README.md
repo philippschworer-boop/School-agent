@@ -44,7 +44,8 @@ src/ingest/sources.ts   IMAP (read-only) or a folder of .eml files → messages 
 src/ingest/normalize.ts parse, strip quotes/signatures, tag ClassDojo, filter to school senders
 src/schema.ts           the strict JSON the model must return (today, prep, calendar, needs_confirmation)
 src/prompt.ts           system prompt + the day's messages, each with an id the output must cite
-src/extract.ts          one structured-output call to Claude Opus 5.5
+src/extract.ts          one structured-output call to Claude Opus 5.5 (API) ...
+src/claude-code.ts      ... or the same call through `claude -p` on your subscription
 src/guard.ts            deterministic checks on the model's output (see below)
 src/calendar/plan.ts    create / update / leave-alone plan against existing events (dry run)
 src/digest.ts           plain-text digest
@@ -71,14 +72,15 @@ Code enforces these rules, whatever the model returns:
 ClassDojo has no API for parents, so it comes in by email. Any of these works,
 and they can be mixed:
 
-1. **ClassDojo's own emails.** In the ClassDojo app, turn on email
-   notifications for Story posts and messages. Mail from `@classdojo.com` is
-   always treated as school mail.
+1. **ClassDojo's own emails.** ClassDojo emails parents who use only the
+   website; parents signed in to the app get push notifications instead, and
+   it does not do both. Mail from `@classdojo.com` is always treated as school mail.
 2. **Forwarding rule.** If those notifications land somewhere else, forward
    them to the mailbox the agent reads.
-3. **Phone bridge.** For push-only notifications, an iOS Shortcuts automation
-   or Android MacroDroid macro can email the notification text with
-   `ClassDojo` in the subject (for example `ClassDojo: Acorns`).
+3. **Phone bridge (Android).** MacroDroid or Tasker can catch the ClassDojo
+   push notification and email its text with `ClassDojo` in the subject
+   (for example `ClassDojo: Acorns`). iPhone automations cannot read other
+   apps' notifications, so on iPhone use option 1 or the scraper below.
 
 Email notifications often carry only the start of a long post. The prompt tells
 the model not to fill in the rest. A Playwright scraper for full posts can come
@@ -91,8 +93,15 @@ Needs Node 22.18 or newer.
 ```sh
 npm ci
 cp .env.example .env    # then fill it in
-ant auth login          # or set ANTHROPIC_API_KEY in .env
 ```
+
+Claude, either way:
+
+- **Your Claude subscription (default).** Install [Claude Code](https://code.claude.com),
+  run `claude` once and log in. The agent calls `claude -p` with no tools, the
+  messages in the prompt, and the same JSON schema. Nothing else to configure.
+- **The API.** Set `ANTHROPIC_API_KEY` in `.env` (or run `ant auth login`), and
+  it calls Claude Opus 5.5 directly. Billed per use on the Claude Console.
 
 For Gmail, turn on IMAP, create an App Password, and ideally add a filter that
 labels school and ClassDojo mail `School`, then set `IMAP_MAILBOX=School`. The

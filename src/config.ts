@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Backend } from "./extract.ts";
 import type { ImapConfig } from "./ingest/sources.ts";
 import type { Child, FamilyContext } from "./types.ts";
 
@@ -7,6 +8,7 @@ export interface Config {
   senders: string[];
   imap: ImapConfig | null;
   smtp: { host: string; port: number; user: string; password: string; from: string; to: string[] } | null;
+  backend: Backend;
   model: string | undefined;
   /** Calendar writes are not built yet; this stays false and only a dry-run plan is shown. */
   calendarSyncEnabled: false;
@@ -48,6 +50,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (env.CALENDAR_SYNC_ENABLED === "true") {
     throw new Error("CALENDAR_SYNC_ENABLED=true is not supported yet: calendar writes are not built. Leave it unset.");
   }
+  const backend = (env.CLAUDE_BACKEND ?? (env.ANTHROPIC_API_KEY ? "api" : "claude-code")) as Backend;
+  if (backend !== "api" && backend !== "claude-code") {
+    throw new Error(`CLAUDE_BACKEND must be "api" or "claude-code", got "${backend}".`);
+  }
   const imap =
     env.IMAP_USER && env.IMAP_PASSWORD
       ? {
@@ -77,6 +83,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     senders: list(env.SCHOOL_SENDERS),
     imap,
     smtp,
+    backend,
     model: env.SCHOOL_AGENT_MODEL || undefined,
     calendarSyncEnabled: false,
   };

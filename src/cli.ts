@@ -46,7 +46,7 @@ if (values.list) {
   process.exit(0);
 }
 
-const digest = await buildDigest(digestDate, cfg.family, messages, { model: cfg.model });
+const digest = await buildDigest(digestDate, cfg.family, messages, { backend: cfg.backend, model: cfg.model });
 console.log(digest.subject);
 console.log("");
 console.log(digest.text);

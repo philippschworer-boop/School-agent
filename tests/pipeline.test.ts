@@ -268,3 +268,32 @@ test("next school day skips the weekend", () => {
   assert.equal(nextSchoolDay("2026-12-11"), "2026-12-14");
   assert.equal(nextSchoolDay("2026-12-07"), "2026-12-08");
 });
+
+// ---------- Claude Code backend ----------
+
+import { claudeCodeArgs, parseClaudeCodeResult } from "../src/claude-code.ts";
+import { loadConfig } from "../src/config.ts";
+
+test("Claude Code backend: no tools, schema passed, prompt not on the command line", () => {
+  const args = claudeCodeArgs("SYS", "opus");
+  assert.equal(args[args.indexOf("--tools") + 1], "");
+  const schema = JSON.parse(args[args.indexOf("--json-schema") + 1]);
+  assert.deepEqual(Object.keys(schema.properties).sort(), ["calendar", "ignored_sources", "needs_confirmation", "prep", "today"]);
+  assert.ok(!args.some((a) => a.includes("<message")));
+});
+
+test("Claude Code backend: reads structured_output and validates it", async () => {
+  const ms = await load();
+  const x = sampleExtraction(ms);
+  assert.deepEqual(parseClaudeCodeResult(JSON.stringify({ result: "", structured_output: x })), x);
+  assert.throws(() => parseClaudeCodeResult(JSON.stringify({ result: "Not logged in" })), /Not logged in/);
+  assert.throws(() => parseClaudeCodeResult(JSON.stringify({ structured_output: { today: "nope" } })));
+  assert.throws(() => parseClaudeCodeResult("oops"), /did not return JSON/);
+});
+
+test("backend defaults to Claude Code unless an API key is set", () => {
+  assert.equal(loadConfig({}).backend, "claude-code");
+  assert.equal(loadConfig({ ANTHROPIC_API_KEY: "x" }).backend, "api");
+  assert.equal(loadConfig({ ANTHROPIC_API_KEY: "x", CLAUDE_BACKEND: "claude-code" }).backend, "claude-code");
+  assert.throws(() => loadConfig({ CLAUDE_BACKEND: "gpt" }));
+});
