@@ -27,7 +27,7 @@ export async function logout(): Promise<void> {
   redirect("/login");
 }
 
-/** Reads the mailbox for one day, calls Claude and stores the digest. */
+/** Reads the mailbox for one day, calls the model and stores the digest. */
 export async function runNow(_prev: string | null, form: FormData): Promise<string | null> {
   await requireSession();
   const cfg = loadConfig();

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Backend } from "./extract.ts";
+import { BACKENDS, type Backend } from "./extract.ts";
 import type { ImapConfig } from "./ingest/sources.ts";
 import type { Child, FamilyContext } from "./types.ts";
 
@@ -52,12 +52,17 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   // On Vercel there is no logged-in Claude Code, so only the API works there.
   const onVercel = Boolean(env.VERCEL);
-  const backend = (env.CLAUDE_BACKEND ?? (env.ANTHROPIC_API_KEY || onVercel ? "api" : "claude-code")) as Backend;
-  if (backend !== "api" && backend !== "claude-code") {
-    throw new Error(`CLAUDE_BACKEND must be "api" or "claude-code", got "${backend}".`);
+  const requested = env.LLM_BACKEND || env.CLAUDE_BACKEND;
+  const backend = (requested ??
+    (env.GEMINI_API_KEY ? "gemini" : env.ANTHROPIC_API_KEY || onVercel ? "api" : "claude-code")) as Backend;
+  if (!BACKENDS.includes(backend)) {
+    throw new Error(`LLM_BACKEND must be one of ${BACKENDS.join(", ")}; got "${backend}".`);
   }
   if (onVercel && backend === "claude-code") {
-    throw new Error("CLAUDE_BACKEND=claude-code does not work on Vercel; set ANTHROPIC_API_KEY instead.");
+    throw new Error("LLM_BACKEND=claude-code does not work on Vercel; set GEMINI_API_KEY or ANTHROPIC_API_KEY instead.");
+  }
+  if (backend === "gemini" && !env.GEMINI_API_KEY) {
+    throw new Error("Set GEMINI_API_KEY (from aistudio.google.com/apikey) to use Gemini.");
   }
   const imap =
     env.IMAP_USER && env.IMAP_PASSWORD
@@ -89,7 +94,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     imap,
     smtp,
     backend,
-    model: env.SCHOOL_AGENT_MODEL || undefined,
+    model: (backend === "gemini" ? env.GEMINI_MODEL : env.SCHOOL_AGENT_MODEL) || undefined,
     calendarSyncEnabled: false,
   };
 }

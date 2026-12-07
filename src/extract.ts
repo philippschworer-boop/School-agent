@@ -3,14 +3,19 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { Extraction } from "./schema.ts";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt.ts";
 import { extractWithClaudeCode } from "./claude-code.ts";
+import { extractWithGemini } from "./gemini.ts";
 import type { FamilyContext, SchoolMessage } from "./types.ts";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
-export type Backend = "api" | "claude-code";
+export type Backend = "api" | "claude-code" | "gemini";
+export const BACKENDS: Backend[] = ["api", "claude-code", "gemini"];
 
 export interface ExtractOptions {
-  /** "api": Anthropic API key or `ant auth login`. "claude-code": the `claude` CLI and its subscription login. */
+  /**
+   * "api": Anthropic API key or `ant auth login`. "claude-code": the `claude` CLI and its subscription login.
+   * "gemini": Google's Gemini API (GEMINI_API_KEY), which has a free tier.
+   */
   backend?: Backend;
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
@@ -33,6 +38,9 @@ export async function extract(
   if (messages.length === 0) return emptyExtraction();
   if (opts.backend === "claude-code") {
     return extractWithClaudeCode(SYSTEM_PROMPT, buildUserPrompt(digestDate, family, messages), { model: opts.model });
+  }
+  if (opts.backend === "gemini") {
+    return extractWithGemini(SYSTEM_PROMPT, buildUserPrompt(digestDate, family, messages), { model: opts.model });
   }
   const client = opts.client ?? new Anthropic();
 

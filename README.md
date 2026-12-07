@@ -95,13 +95,17 @@ npm ci
 cp .env.example .env    # then fill it in
 ```
 
-Claude, either way:
+The model, one of three ways:
 
 - **Your Claude subscription (default).** Install [Claude Code](https://code.claude.com),
   run `claude` once and log in. The agent calls `claude -p` with no tools, the
   messages in the prompt, and the same JSON schema. Nothing else to configure.
 - **The API.** Set `ANTHROPIC_API_KEY` in `.env` (or run `ant auth login`), and
   it calls Claude Opus 5.5 directly. Billed per use on the Claude Console.
+- **Gemini (free tier).** Set `GEMINI_API_KEY` from
+  [Google AI Studio](https://aistudio.google.com/apikey). It wins over the others
+  when set, and uses `gemini-2.5-flash` unless `GEMINI_MODEL` says otherwise.
+  Force a choice with `LLM_BACKEND=api|claude-code|gemini`.
 
 For Gmail, turn on IMAP, create an App Password, and ideally add a filter that
 labels school and ClassDojo mail `School`, then set `IMAP_MAILBOX=School`. The
@@ -118,13 +122,13 @@ computer:
 - Vercel Cron calls `/api/cron` at 17:00 UTC on weekdays, which is 6 PM in
   Copenhagen in winter and 7 PM in summer, and emails the digest if SMTP is set.
 
-On Vercel the Claude call goes through the API (`ANTHROPIC_API_KEY`), because
-there is no logged-in Claude Code there.
+On Vercel the model call goes through an API key (`GEMINI_API_KEY` or
+`ANTHROPIC_API_KEY`), because there is no logged-in Claude Code there.
 
 Setup in the Vercel project:
 
 1. Storage → Create → Blob, choose **private**, and connect it to the project.
-2. Settings → Environment Variables: `ANTHROPIC_API_KEY`, `APP_PASSWORD`,
+2. Settings → Environment Variables: `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`, `APP_PASSWORD`,
    `CRON_SECRET` (any long random string), `TIMEZONE`, `CHILDREN`,
    `IMAP_USER`, `IMAP_PASSWORD`, `IMAP_MAILBOX`, `SCHOOL_SENDERS`, and
    optionally `SMTP_USER`, `SMTP_PASSWORD`, `DIGEST_TO`, `APP_URL`.

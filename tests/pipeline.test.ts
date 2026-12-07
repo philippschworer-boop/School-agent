@@ -315,3 +315,35 @@ test("app passwords lose Google's spaces and pasted quotes", async () => {
   assert.equal(appPassword('"abcd efgh ijkl mnop"'), "abcdefghijklmnop");
   assert.equal(appPassword(" abcdefghijklmnop\n"), "abcdefghijklmnop");
 });
+
+test("gemini is picked when GEMINI_API_KEY is set, even on Vercel with an Anthropic key", async () => {
+  const { loadConfig } = await import("../src/config.ts");
+  const cfg = loadConfig({ VERCEL: "1", GEMINI_API_KEY: "k", ANTHROPIC_API_KEY: "a", GEMINI_MODEL: "gemini-x" });
+  assert.equal(cfg.backend, "gemini");
+  assert.equal(cfg.model, "gemini-x");
+  assert.equal(loadConfig({ VERCEL: "1", GEMINI_API_KEY: "k", ANTHROPIC_API_KEY: "a", LLM_BACKEND: "api" }).backend, "api");
+  assert.throws(() => loadConfig({ LLM_BACKEND: "gemini" }), /GEMINI_API_KEY/);
+});
+
+test("gemini backend: sends the schema and validates the reply", async () => {
+  const { extract } = await import("../src/extract.ts");
+  const { parseGeminiText } = await import("../src/gemini.ts");
+  const sample = sampleExtraction(await load());
+  assert.throws(() => parseGeminiText("{}"), /did not match the schema/);
+  assert.throws(() => parseGeminiText("not json"), /not valid JSON/);
+  assert.throws(() => parseGeminiText(undefined, "SAFETY"), /no answer \(SAFETY\)/);
+  assert.throws(() => parseGeminiText("{", "MAX_TOKENS"), /cut off/);
+
+  // Drive the real code path with a fake client through the module's options.
+  const gem = await import("../src/gemini.ts");
+  let seen: any;
+  const out = await gem.extractWithGemini("SYS", "USER", {
+    client: { models: { generateContent: async (req: any) => { seen = req; return { text: JSON.stringify(sample) } as any; } } },
+  });
+  assert.deepEqual(out, sample);
+  assert.equal(seen.model, gem.DEFAULT_GEMINI_MODEL);
+  assert.equal(seen.config.systemInstruction, "SYS");
+  assert.equal(seen.config.responseMimeType, "application/json");
+  assert.equal(seen.config.responseJsonSchema.$schema, undefined);
+  assert.ok(typeof extract === "function");
+});

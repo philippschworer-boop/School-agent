@@ -7,7 +7,7 @@ import { RunForm } from "./RunForm.tsx";
 import { requireSession } from "./session.ts";
 
 export const dynamic = "force-dynamic";
-// "Run now" reads the mailbox and calls Claude inside this route's server action.
+// "Run now" reads the mailbox and calls the model inside this route's server action.
 export const maxDuration = 300;
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
