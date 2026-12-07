@@ -84,7 +84,11 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                 </strong>
                 {c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}
                 {c.location ? ` · ${c.location}` : ""}
-                {usefulNotes(c.topic, c.notes) ? <div className="quote">{usefulNotes(c.topic, c.notes)}</div> : null}
+                {(() => {
+                  const n = usefulNotes(c.topic, c.notes);
+                  if (!n) return null;
+                  return n.length <= 60 ? <span className="aside"> · {n}</span> : <div className="quote">{n}</div>;
+                })()}
                 {c.link ? (
                   <a href={c.link} target="_blank" rel="noopener noreferrer">
                     Open link
@@ -170,7 +174,8 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
                           </a>
                         </>
                       ) : null}
-                      {r.detail ? <div className="quote">{r.detail}</div> : null}
+                      {r.detail && r.detail.length <= 60 ? <span className="aside"> · {r.detail}</span> : null}
+                      {r.detail && r.detail.length > 60 ? <div className="quote">{r.detail}</div> : null}
                     </li>
                   ))}
                 </ul>

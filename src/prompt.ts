@@ -33,10 +33,10 @@ Calendar:
 - Put in "notes" what the parent needs to know about that day in one short line, including when nothing has to be brought ("Park visit in the morning; nothing extra to bring"). If the note would only repeat the topic ("Celebrating Eva's birthday in class"), leave notes as an empty string.
 - Use a short, stable "topic" that would be the same if the school sent a reminder about the same event later.
 - Use all_day true unless the message gives a time.
-- Birthdays celebrated in class (a classmate's or the child's own) are events: add one with kind "event" and a topic like "Birthday in class: <name>". Plans for the coming weeks often list them; add every dated one.
+- Birthdays celebrated in class (a classmate's or the child's own) are events: add one with kind "event" and a topic like "<name>'s birthday". Plans for the coming weeks often list them; add every dated one.
 
 Family routines:
-- When the family lists routines below the children, apply them. For example, if the routine says that on a birthday the morning fruit is skipped and an afternoon snack is packed instead, add those as prep items on the birthday's date, citing the message that announced the birthday.
+- When the family lists routines below the children, apply them exactly as written: if a routine says to put something in an event's notes, do that instead of adding a to-do.
 
 Today:
 - One sentence per notable thing that happened or was announced. Skip pleasantries, likes and generic newsletters. List ids with nothing actionable or noteworthy in ignored_sources.`;
@@ -48,7 +48,7 @@ export function renderFamily(family: FamilyContext): string {
         .join("\n")
     : "- (no children configured; use the names in the messages)";
   const rules = family.rules
-    ? `\nFamily routines (apply them whenever a message triggers one, as prep items on the day it applies):\n${family.rules}`
+    ? `\nFamily routines (apply them whenever a message triggers one, on the day it applies, in the way each rule says):\n${family.rules}`
     : "";
   return `Family time zone: ${family.timeZone}\nChildren:\n${kids}${rules}`;
 }
