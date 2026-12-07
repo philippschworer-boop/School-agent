@@ -75,7 +75,7 @@ export const CalendarProposal = z.object({
   start_time: LocalTime.nullable(),
   end_time: LocalTime.nullable(),
   location: z.string().nullable(),
-  notes: z.string().describe("A few words of practical information beyond the topic, time and place, e.g. 'by bus', 'back by 15:00', 'morning only'. Not things to bring (those are to-dos). Empty string if none."),
+  notes: z.string().describe("A few words of practical information the message itself states beyond the topic, time and place. Never guessed. Not things to bring (those are to-dos). Usually an empty string."),
   link: z
     .string()
     .nullable()
