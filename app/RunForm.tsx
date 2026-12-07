@@ -8,6 +8,13 @@ export function RunForm({ date }: { date: string }) {
   return (
     <form action={action} className="run">
       <input type="date" name="date" defaultValue={date} aria-label="Day" />
+      <select name="days" defaultValue="1" aria-label="How far back to read">
+        <option value="1">That day only</option>
+        <option value="3">Last 3 days</option>
+        <option value="7">Last 7 days</option>
+        <option value="14">Last 14 days</option>
+        <option value="31">Last 31 days</option>
+      </select>
       <button disabled={pending}>{pending ? "Reading mail… (up to a minute)" : "Run now"}</button>
       {error && <p className="error">{error}</p>}
     </form>

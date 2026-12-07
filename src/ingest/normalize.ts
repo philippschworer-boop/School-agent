@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { simpleParser, type ParsedMail } from "mailparser";
+import { simpleParser, type Attachment, type ParsedMail } from "mailparser";
+import { extractText, getDocumentProxy } from "unpdf";
 import type { SchoolMessage, SourceKind } from "../types.ts";
 
 export const MAX_BODY_CHARS = 12_000;
+export const MAX_ATTACHMENT_CHARS = 15_000;
 
 /**
  * ClassDojo reaches the inbox three ways, all treated the same:
@@ -65,8 +67,41 @@ export function fromParsed(mail: ParsedMail): SchoolMessage {
   return { id: stableId(mail.messageId, from, sentAt, body), kind: detectKind(from, subject, body), sentAt, from, subject, body };
 }
 
+/** Text of a PDF or plain-text attachment; null when there is none to read (images, scans, other formats). */
+export async function attachmentText(a: Pick<Attachment, "content" | "contentType" | "filename">): Promise<string | null> {
+  const type = a.contentType.toLowerCase();
+  const name = (a.filename ?? "").toLowerCase();
+  let text = "";
+  if (type === "application/pdf" || name.endsWith(".pdf")) {
+    const pdf = await getDocumentProxy(new Uint8Array(a.content));
+    text = (await extractText(pdf, { mergePages: true })).text;
+  } else if (type.startsWith("text/plain") || type === "text/csv" || /\.(txt|csv)$/.test(name)) {
+    text = a.content.toString("utf8");
+  } else {
+    return null;
+  }
+  text = text.replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text ? text.slice(0, MAX_ATTACHMENT_CHARS) : null;
+}
+
+/** Inline logos and signature images are not attachments anyone sent on purpose. */
+const isDecoration = (a: Attachment) => a.related || (a.contentDisposition === "inline" && a.contentType.startsWith("image/"));
+
 export async function parseRawEmail(source: Buffer | string): Promise<SchoolMessage> {
-  return fromParsed(await simpleParser(source));
+  const mail = await simpleParser(source);
+  const msg = fromParsed(mail);
+  const found = (mail.attachments ?? []).filter((a) => !isDecoration(a));
+  if (found.length === 0) return msg;
+  const parts: string[] = [];
+  msg.attachments = [];
+  for (const a of found) {
+    const name = a.filename ?? a.contentType;
+    const text = await attachmentText(a).catch(() => null);
+    msg.attachments.push({ name, read: text !== null });
+    if (text) parts.push(`--- Attachment: ${name} ---\n${text}`);
+  }
+  msg.body = [msg.body, ...parts].filter(Boolean).join("\n\n");
+  return msg;
 }
 
 /**

@@ -9,8 +9,10 @@ export interface SchoolMessage {
   sentAt: string;
   from: string;
   subject: string;
-  /** Plain-text body, quotes and signatures trimmed. */
+  /** Plain-text body, quotes and signatures trimmed, followed by the text of readable attachments. */
   body: string;
+  /** Attachments found on the message, and whether their text could be read. */
+  attachments?: { name: string; read: boolean }[];
 }
 
 export interface Child {

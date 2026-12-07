@@ -130,6 +130,17 @@ export function DigestView({ record }: { record: DigestRecord }) {
         </section>
       )}
 
+      {record.notes.length > 0 && (
+        <section className="card notes">
+          <h2>About this run</h2>
+          <ul className="plain">
+            {record.notes.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <details>
         <summary>
           Read {record.messages.length} message{record.messages.length === 1 ? "" : "s"} ·{" "}

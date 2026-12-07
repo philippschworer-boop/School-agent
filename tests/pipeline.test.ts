@@ -347,3 +347,39 @@ test("gemini backend: sends the schema and validates the reply", async () => {
   assert.equal(seen.config.responseJsonSchema.$schema, undefined);
   assert.ok(typeof extract === "function");
 });
+
+test("pdf and text attachments are read into the body; images are reported as unread", async () => {
+  const { parseRawEmail } = await import("../src/ingest/normalize.ts");
+  const { attachmentNotes } = await import("../src/pipeline.ts");
+  const { readFile } = await import("node:fs/promises");
+  const eml = await readFile(fileURLToPath(new URL("../fixtures/attachments/concert-letter.eml", import.meta.url)));
+  const m = await parseRawEmail(eml);
+  assert.match(m.body, /Please see the attached letter/);
+  assert.match(m.body, /--- Attachment: vinterkoncert\.pdf ---/);
+  assert.match(m.body, /Thursday 10 December at 14:00/);
+  assert.match(m.body, /--- Attachment: packing\.txt ---\nWhite top/);
+  assert.deepEqual(m.attachments, [
+    { name: "vinterkoncert.pdf", read: true },
+    { name: "packing.txt", read: true },
+    { name: "poster.jpg", read: false },
+  ]);
+  assert.deepEqual(attachmentNotes([m]).length, 1);
+  assert.match(attachmentNotes([m])[0], /poster\.jpg/);
+});
+
+test("labels skip the sender filter; INBOX keeps it", async () => {
+  const { usesSenderFilter } = await import("../src/ingest/sources.ts");
+  assert.equal(usesSenderFilter("INBOX"), true);
+  assert.equal(usesSenderFilter("inbox"), true);
+  assert.equal(usesSenderFilter("Skole"), false);
+});
+
+test("a missing label lists the labels that exist", async () => {
+  const { imapErrorMessage } = await import("../src/ingest/sources.ts");
+  const msg = imapErrorMessage(Object.assign(new Error("Command failed"), { mailboxMissing: true, available: ["INBOX", "Skole"] }), {
+    host: "imap.gmail.com",
+    mailbox: "School",
+  });
+  assert.match(msg, /"School" was not found/);
+  assert.match(msg, /INBOX, Skole/);
+});

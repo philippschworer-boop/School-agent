@@ -34,7 +34,18 @@ export interface ImapConfig {
 }
 
 /** Read-only: opens the mailbox without marking anything as seen. */
-export async function loadFromImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<SchoolMessage[]> {
+export interface ImapResult {
+  messages: SchoolMessage[];
+  /** Emails the mailbox returned for the date range, before the school-sender filter. */
+  scanned: number;
+  /** Whether SCHOOL_SENDERS was applied (only for INBOX; a label is trusted as school mail). */
+  senderFilter: boolean;
+}
+
+/** A Gmail label is something the parent set up for school mail, so everything in it counts. */
+export const usesSenderFilter = (mailbox: string) => mailbox.toUpperCase() === "INBOX";
+
+export async function loadFromImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<ImapResult> {
   try {
     return await readImap(cfg, w, senders);
   } catch (e) {
@@ -51,13 +62,15 @@ export function imapErrorMessage(e: unknown, cfg: Pick<ImapConfig, "host" | "mai
     responseText?: string;
     mailboxMissing?: boolean;
     code?: string;
+    available?: string[];
   };
   const server = err.responseText ? ` Gmail said: "${err.responseText}".` : "";
   if (err.authenticationFailed || err.serverResponseCode === "AUTHENTICATIONFAILED") {
     return `Mail login failed for ${cfg.host}.${server} Check IMAP_USER and IMAP_PASSWORD in Vercel: IMAP_PASSWORD must be a Google app password (16 letters), and the project must be redeployed after changing it.`;
   }
   if (err.mailboxMissing || err.serverResponseCode === "NONEXISTENT") {
-    return `Mailbox "${cfg.mailbox}" was not found.${server} Set IMAP_MAILBOX to INBOX or an existing Gmail label.`;
+    const labels = err.available?.length ? ` Labels in this account: ${err.available.join(", ")}.` : "";
+    return `Mailbox "${cfg.mailbox}" was not found.${labels} Set IMAP_MAILBOX to INBOX or one of these, spelled exactly.`;
   }
   if (err.code === "ENOTFOUND" || err.code === "ECONNREFUSED" || err.code === "ETIMEDOUT") {
     return `Could not reach the mail server ${cfg.host} (${err.code}).`;
@@ -67,7 +80,7 @@ export function imapErrorMessage(e: unknown, cfg: Pick<ImapConfig, "host" | "mai
   return `Mail error: ${base}${extra ? ` (${extra})` : ""}`;
 }
 
-async function readImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<SchoolMessage[]> {
+async function readImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<ImapResult> {
   const client = new ImapFlow({
     host: cfg.host,
     port: cfg.port,
@@ -78,7 +91,13 @@ async function readImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<
   await client.connect();
   const out: SchoolMessage[] = [];
   try {
-    const lock = await client.getMailboxLock(cfg.mailbox, { readOnly: true });
+    const lock = await client.getMailboxLock(cfg.mailbox, { readOnly: true }).catch(async (e) => {
+      if (e?.mailboxMissing || e?.serverResponseCode === "NONEXISTENT") {
+        const boxes = await client.list().catch(() => []);
+        e.available = boxes.map((b) => b.path).filter((p) => !p.startsWith("[Gmail]") && !p.startsWith("[Google Mail]"));
+      }
+      throw e;
+    });
     try {
       // IMAP SINCE is date-only and server-zoned; widen by a day and filter locally.
       const since = new Date(`${addDays(w.from, -1)}T00:00:00Z`);
@@ -91,7 +110,12 @@ async function readImap(cfg: ImapConfig, w: Window, senders: string[]): Promise<
   } finally {
     await client.logout();
   }
-  return finalize(out, w, senders);
+  const senderFilter = usesSenderFilter(cfg.mailbox);
+  return {
+    messages: finalize(out, w, senderFilter ? senders : []),
+    scanned: out.filter((m) => inWindow(m, w)).length,
+    senderFilter,
+  };
 }
 
 function finalize(all: SchoolMessage[], w: Window, senders: string[]): SchoolMessage[] {

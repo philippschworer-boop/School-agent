@@ -86,7 +86,7 @@ nav.days a {
 nav.days a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 form.run { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-input[type="date"], input[type="password"] {
+input[type="date"], input[type="password"], form.run select {
   font: inherit; color: var(--ink); background: var(--card);
   border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
 }

@@ -35,9 +35,9 @@ const days = Math.max(1, Number(values.days) || 1);
 
 if (values.list) {
   const window = windowFor(digestDate, days, cfg.family.timeZone);
-  const messages = await loadMessages(cfg, window, values.dir);
+  const { messages, notes } = await loadMessages(cfg, window, values.dir);
   for (const m of messages) console.log(`${m.sentAt}  ${m.kind.padEnd(9)}  ${m.from}  |  ${m.subject}`);
-  console.log(`${messages.length} message(s) between ${window.from} and ${window.to} (${window.timeZone}).`);
+  for (const n of notes) console.log(n);
   process.exit(0);
 }
 
@@ -45,7 +45,7 @@ const record = await runDigest(cfg, digestDate, { days, dir: values.dir });
 console.log(record.subject);
 console.log("");
 console.log(record.text);
-for (const n of record.notes) console.error(`guard: ${n}`);
+for (const n of record.notes) console.error(`note: ${n}`);
 
 if (values.json) await writeFile(values.json, JSON.stringify(record, null, 2));
 

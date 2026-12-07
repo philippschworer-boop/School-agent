@@ -33,8 +33,9 @@ export async function runNow(_prev: string | null, form: FormData): Promise<stri
   const cfg = loadConfig();
   const requested = String(form.get("date") ?? "");
   const date = isIsoDate(requested) ? requested : localDate(new Date(), cfg.family.timeZone);
+  const days = Math.min(31, Math.max(1, Number(form.get("days")) || 1));
   try {
-    await saveDigest(await runDigest(cfg, date));
+    await saveDigest(await runDigest(cfg, date, { days }));
   } catch (e) {
     console.error("Run now failed:", e);
     return e instanceof Error ? e.message : String(e);

@@ -109,7 +109,11 @@ The model, one of three ways:
 
 For Gmail, turn on IMAP, create an App Password, and ideally add a filter that
 labels school and ClassDojo mail `School`, then set `IMAP_MAILBOX=School`. The
-agent opens the mailbox read-only and never marks anything as read.
+agent opens the mailbox read-only and never marks anything as read. In a label,
+every email counts as school mail; `SCHOOL_SENDERS` only filters `INBOX`.
+
+PDF and plain-text attachments are read and passed on with their email. Images
+and scanned PDFs can't be read; the digest lists them so you can check them.
 
 ## Web app on Vercel
 
