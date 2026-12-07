@@ -2,11 +2,17 @@
 // the cron route and the CLI.
 
 import type { Config } from "./config.ts";
+import { getClass, sameChild } from "./families.ts";
 import { runDigest, type DigestRecord, type RunOptions } from "./pipeline.ts";
 import { loadMemory, saveDigest, saveMemory } from "./store.ts";
 
 export async function runAndSave(cfg: Config, date: string, opts: Omit<RunOptions, "memory"> = {}): Promise<DigestRecord> {
-  const { record, memory } = await runDigest(cfg, date, { ...opts, memory: await loadMemory() });
+  // Every family's child goes into the child list, so the model can tell
+  // "Bibou goes home with Léa" apart from class-wide news.
+  const cls = await getClass(cfg.family.children[0]?.name ?? "Our child");
+  const extra = cls.families.filter((f) => !cfg.family.children.some((c) => sameChild(c.name, f.child)));
+  const withFamilies: Config = { ...cfg, family: { ...cfg.family, children: [...cfg.family.children, ...extra.map((f) => ({ name: f.child, aliases: [] }))] } };
+  const { record, memory } = await runDigest(withFamilies, date, { ...opts, memory: await loadMemory() });
   // Memory first: if saving the digest fails, the next run still knows what it read.
   await saveMemory(memory);
   await saveDigest(record);

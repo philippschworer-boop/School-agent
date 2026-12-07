@@ -89,21 +89,14 @@ export async function saveMemory(memory: Memory): Promise<void> {
   await writeVersion(MEMORY, JSON.stringify(memory));
 }
 
-/** Ids of checklist items the family ticked off. */
-export async function loadDone(): Promise<string[]> {
-  return (await readLatest<string[]>(DONE)) ?? [];
-}
-
-export async function saveDone(ids: string[]): Promise<void> {
-  await writeVersion(DONE, JSON.stringify(ids.slice(-1000)));
-}
 
 const PUSH = "push/";
 
 export interface PushState {
   /** Keys that identify this app to the phone's push service. Made on first use. */
   vapid: { publicKey: string; privateKey: string } | null;
-  subscriptions: { endpoint: string; keys: { p256dh: string; auth: string }; addedAt: string }[];
+  /** familyId is missing on phones subscribed before families existed: those belong to the owner. */
+  subscriptions: { endpoint: string; keys: { p256dh: string; auth: string }; addedAt: string; familyId?: string }[];
 }
 
 export async function loadPush(): Promise<PushState> {
@@ -112,4 +105,38 @@ export async function loadPush(): Promise<PushState> {
 
 export async function savePush(state: PushState): Promise<void> {
   await writeVersion(PUSH, JSON.stringify(state));
+}
+
+const CLASS = "class/";
+
+export interface Family {
+  id: string;
+  /** The child's first name, as the family typed it. */
+  child: string;
+  joinedAt: string;
+}
+
+export interface ClassState {
+  /** The code in the class invite link. A new code stops the old link from working. */
+  inviteCode: string;
+  families: Family[];
+}
+
+export async function loadClass(): Promise<ClassState | null> {
+  return readLatest<ClassState>(CLASS);
+}
+
+export async function saveClass(state: ClassState): Promise<void> {
+  await writeVersion(CLASS, JSON.stringify(state));
+}
+
+/** Ticks of one family. The owner's ticks from before families existed live under done/. */
+export async function loadTicks(familyId: string): Promise<string[]> {
+  const own = await readLatest<string[]>(`ticks/${familyId}/`);
+  if (own || familyId !== "owner") return own ?? [];
+  return (await readLatest<string[]>(DONE)) ?? [];
+}
+
+export async function saveTicks(familyId: string, ids: string[]): Promise<void> {
+  await writeVersion(`ticks/${familyId}/`, JSON.stringify(ids.slice(-1000)));
 }

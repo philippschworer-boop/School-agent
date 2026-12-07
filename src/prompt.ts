@@ -20,7 +20,7 @@ Dates:
 Checklist (prep):
 - One entry per concrete action: things to bring, wear, sign, pay, do, or reply to by a deadline.
 - Write "what" as a short imperative a tired parent can tick off: "Pack PE kit", "Sign and return trip consent form", "Pay £4.50 on ParentPay".
-- If something applies to one child, name them; use the child list below to map class names, years and teachers to children. If it applies to every child, use null.
+- The children below are in the same class, and the emails go to the whole class. Set "child" only when a message is about one specific child from the list (a mascot going home with them, their own birthday, a note to their parents). Everything sent to the class as a whole has child null, even if only one child is listed.
 - Instructions meant for one particular family ("the family hosting the class mascot this weekend, please bring it back Monday") apply only when the message names one of the children in the child list as that family's child (for example "Bibou goes home with Theo this weekend"). Then add them as that child's to-dos with their dates: taking the mascot home, bringing it back, returning its notebook. If the message names another child, or no one, leave them out.
 - School-wide emails often address several classes or levels ("For Première students", "CP parents", "Grande Section only"). Leave out anything meant only for a class or level none of the children is in, according to the child list and the family routines. Keep things for the whole school or for a child's own class or level.
 

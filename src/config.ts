@@ -12,6 +12,8 @@ export interface Config {
   model: string | undefined;
   /** Calendar writes are not built yet; this stays false and only a dry-run plan is shown. */
   calendarSyncEnabled: false;
+  /** INCLUDE_CLASSDOJO=1 reads ClassDojo emails too. Off by default. */
+  includeClassDojo: boolean;
 }
 
 const list = (v: string | undefined) =>
@@ -97,6 +99,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     backend,
     model: (backend === "gemini" ? env.GEMINI_MODEL : env.SCHOOL_AGENT_MODEL) || undefined,
     calendarSyncEnabled: false,
+    includeClassDojo: /^(1|true|yes)$/i.test(env.INCLUDE_CLASSDOJO ?? ""),
   };
 }
 

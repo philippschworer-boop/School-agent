@@ -53,6 +53,8 @@ export async function loadMessages(cfg: Config, window: Window, dir?: string): P
   }
   if (!cfg.imap) throw new Error("No mail source: set IMAP_USER and IMAP_PASSWORD.");
   const r = await loadFromImap(cfg.imap, window, cfg.senders);
+  // ClassDojo is mostly photos and has its own app, so it is left out unless asked for.
+  if (!cfg.includeClassDojo) r.messages = r.messages.filter((m) => m.kind !== "classdojo");
   const filter = r.senderFilter
     ? cfg.senders.length
       ? `, ${r.messages.length} of them from school senders (${cfg.senders.join(", ")}) or ClassDojo`

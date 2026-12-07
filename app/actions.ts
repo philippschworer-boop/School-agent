@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { appPassword, checkPassword, SESSION_COOKIE, SESSION_MAX_AGE } from "../src/auth.ts";
 import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate } from "../src/dates.ts";
-import { runAndSave } from "../src/service.ts";
-import { loadDone, saveDone } from "../src/store.ts";
+import { joinClass, newInviteCode, removeFamily } from "../src/families.ts";
 import { addSubscription, removeSubscription, sendReminder, vapidKeys } from "../src/push.ts";
-import { requireSession } from "./session.ts";
+import { runAndSave } from "../src/service.ts";
+import { loadTicks, saveTicks } from "../src/store.ts";
+import { ownerChild, requireAdmin, requireSession, startSession } from "./session.ts";
 
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
   const session = checkPassword(String(form.get("password") ?? ""), appPassword());
@@ -23,6 +24,17 @@ export async function login(_prev: string | null, form: FormData): Promise<strin
   redirect("/");
 }
 
+/** A parent opens the class invite link and types their child's first name. */
+export async function join(_prev: string | null, form: FormData): Promise<string | null> {
+  const code = String(form.get("code") ?? "");
+  const child = String(form.get("child") ?? "").trim();
+  if (!child) return "Type your child's first name.";
+  const family = await joinClass(ownerChild(), code, child);
+  if (!family) return "This invite link no longer works. Ask for a new one.";
+  await startSession({ f: family.id, a: false });
+  redirect("/?welcome=1");
+}
+
 export async function logout(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
   redirect("/login");
@@ -30,7 +42,7 @@ export async function logout(): Promise<void> {
 
 /** Reads the mailbox for one day, calls the model and stores the digest. */
 export async function runNow(_prev: string | null, form: FormData): Promise<string | null> {
-  await requireSession();
+  await requireAdmin();
   const cfg = loadConfig();
   const requested = String(form.get("date") ?? "");
   const date = isIsoDate(requested) ? requested : localDate(new Date(), cfg.family.timeZone);
@@ -45,15 +57,15 @@ export async function runNow(_prev: string | null, form: FormData): Promise<stri
   redirect(`/?date=${date}`);
 }
 
-/** Ticks or unticks a checklist item. Returns false if it could not be saved. */
+/** Ticks or unticks a checklist item for this family. Returns false if it could not be saved. */
 export async function setDone(id: string, done: boolean): Promise<boolean> {
-  await requireSession();
+  const { family } = await requireSession();
   if (!/^[a-f0-9]{16}$/.test(id)) return false;
   try {
-    const ids = new Set(await loadDone());
+    const ids = new Set(await loadTicks(family.id));
     if (done) ids.add(id);
     else ids.delete(id);
-    await saveDone([...ids]);
+    await saveTicks(family.id, [...ids]);
     return true;
   } catch (e) {
     console.error("Saving a tick failed:", e);
@@ -70,9 +82,14 @@ export async function pushPublicKey(): Promise<string> {
 type Sub = { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
 
 export async function subscribePush(sub: Sub): Promise<boolean> {
-  await requireSession();
+  const { family } = await requireSession();
   if (!sub.endpoint?.startsWith("https://") || !sub.keys?.p256dh || !sub.keys.auth) return false;
-  await addSubscription({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, addedAt: new Date().toISOString() });
+  await addSubscription({
+    endpoint: sub.endpoint,
+    keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+    addedAt: new Date().toISOString(),
+    familyId: family.id,
+  });
   return true;
 }
 
@@ -82,6 +99,21 @@ export async function unsubscribePush(endpoint: string): Promise<void> {
 }
 
 export async function testPush(): Promise<number> {
-  await requireSession();
-  return sendReminder({ title: "School reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge at 7 AM on days with something special." });
+  const { family } = await requireSession();
+  return sendReminder(
+    { title: "School reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge at 7 AM on days with something special." },
+    family.id,
+  );
+}
+
+export async function removeFamilyAction(form: FormData): Promise<void> {
+  await requireAdmin();
+  await removeFamily(ownerChild(), String(form.get("id") ?? ""));
+  redirect("/#families");
+}
+
+export async function newInviteAction(): Promise<void> {
+  await requireAdmin();
+  await newInviteCode(ownerChild());
+  redirect("/#families");
 }

@@ -2,7 +2,9 @@
 // home screen) subscribes once, and the cron jobs send short notices.
 
 import { generateVAPIDKeys, sendNotification } from "web-push";
+import { loadConfig } from "./config.ts";
 import { pretty } from "./dates.ts";
+import { forFamily, getClass } from "./families.ts";
 import type { DigestRecord } from "./pipeline.ts";
 import { sentence, usefulNotes } from "./notes.ts";
 import { loadPush, savePush, type PushState } from "./store.ts";
@@ -33,15 +35,22 @@ export async function removeSubscription(endpoint: string): Promise<void> {
   await savePush({ ...state, subscriptions: state.subscriptions.filter((s) => s.endpoint !== endpoint) });
 }
 
-/** Sends to every subscribed phone; drops phones that have unsubscribed. Returns how many got it. */
-export async function sendReminder(reminder: Reminder): Promise<number> {
+/** Phones subscribed before families existed belong to the owner. */
+export const familyOf = (s: PushState["subscriptions"][number]) => s.familyId ?? "owner";
+
+/**
+ * Sends to one family's phones, or to every phone when no family is given.
+ * Drops phones that have unsubscribed. Returns how many got it.
+ */
+export async function sendReminder(reminder: Reminder, familyId?: string): Promise<number> {
   const state = await loadPush();
-  if (!state.vapid || state.subscriptions.length === 0) return 0;
+  const targets = state.subscriptions.filter((s) => !familyId || familyOf(s) === familyId);
+  if (!state.vapid || targets.length === 0) return 0;
   const options = { vapidDetails: { subject: "https://schoolagentphlf.vercel.app", ...state.vapid }, TTL: 6 * 3600 };
   const gone: string[] = [];
   let sent = 0;
   await Promise.all(
-    state.subscriptions.map(async (s) => {
+    targets.map(async (s) => {
       try {
         await sendNotification(s, JSON.stringify({ ...reminder, url: "/" }), options);
         sent++;
@@ -75,4 +84,18 @@ export function reminderFor(record: DigestRecord, day: string, when: "evening" |
   ];
   const head = when === "evening" ? `Tomorrow, ${pretty(day)}` : "Today at school";
   return { title: head, body: lines.join("\n") };
+}
+
+/** Sends each family its own reminder about a day: class-wide items plus their own child's. */
+export async function remindFamilies(record: DigestRecord, day: string, when: "evening" | "morning"): Promise<number> {
+  const state = await loadPush();
+  const families = new Set(state.subscriptions.map(familyOf));
+  if (families.size === 0) return 0;
+  const cls = await getClass(loadConfig().family.children[0]?.name ?? "Our child");
+  let sent = 0;
+  for (const f of cls.families.filter((f) => families.has(f.id))) {
+    const reminder = reminderFor(forFamily(record, f.child), day, when);
+    if (reminder) sent += await sendReminder(reminder, f.id);
+  }
+  return sent;
 }

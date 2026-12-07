@@ -4,7 +4,7 @@
 import { validCronRequest } from "../../../src/auth.ts";
 import { loadConfig } from "../../../src/config.ts";
 import { localDate } from "../../../src/dates.ts";
-import { reminderFor, sendReminder } from "../../../src/push.ts";
+import { remindFamilies } from "../../../src/push.ts";
 import { sendDigestEmail } from "../../../src/send.ts";
 import { runAndSave } from "../../../src/service.ts";
 
@@ -21,7 +21,6 @@ export async function GET(request: Request): Promise<Response> {
   const record = await runAndSave(cfg, date, { days: 3 });
   if (cfg.smtp) await sendDigestEmail(cfg.smtp, record.subject, `${record.text}\n${process.env.APP_URL ?? ""}`);
   // Phone reminder for tomorrow; quiet on an ordinary day.
-  const reminder = reminderFor(record, record.tomorrow, "evening");
-  const pushed = reminder ? await sendReminder(reminder).catch((e) => (console.error("Push failed:", e), 0)) : 0;
+  const pushed = await remindFamilies(record, record.tomorrow, "evening").catch((e) => (console.error("Push failed:", e), 0));
   return Response.json({ date, messages: record.messages.length, emailed: Boolean(cfg.smtp), pushed });
 }

@@ -211,3 +211,14 @@ label.reread { display: flex; gap: 8px; align-items: center; color: var(--muted)
 section.card.reminders .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 section.card.reminders p { margin: 0 0 10px; }
 section.card.reminders .row p { margin: 0; }
+
+/* Families */
+.copy { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; }
+.copy code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--bg); border-radius: 10px; padding: 9px 10px; font-size: 0.82rem; }
+.list-label.dark, .eyebrow.dark { color: var(--muted); }
+li.family { display: flex; justify-content: space-between; align-items: center; }
+li.family form { margin: 0; }
+section.card form + form, section.card ul + form { margin-top: 12px; }
+input[type="text"] { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; }
+.login .meta { margin-bottom: 16px; }
+section.card.welcome { background: var(--accent-soft); box-shadow: none; }
