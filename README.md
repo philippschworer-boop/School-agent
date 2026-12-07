@@ -118,9 +118,11 @@ first run reads the last 31 days; later runs only send new emails to the model,
 and the digest shows everything coming up in the next three weeks, so a plan
 the teacher sent two weeks ago still shows on the day. Past items drop off.
 
-`FAMILY_RULES` holds your own routines in plain words, for example "On a day
-with a birthday in class, skip the morning fruit and pack only an afternoon
-snack." The model applies them when a message triggers one.
+`FAMILY_RULES` holds your own routines in plain words, for example "Every
+school day the children bring morning fruit and an afternoon snack; never list
+either. On a day with a birthday in class, add one to-do with the exact text
+'Only afternoon snack (birthday)'." Give the exact wording you want to see, or
+the model words it its own way. It applies a rule when a message triggers one.
 
 PDF and plain-text attachments are read and passed on with their email. Images
 and scanned PDFs can't be read; the digest lists them so you can check them.
