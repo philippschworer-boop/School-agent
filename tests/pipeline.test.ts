@@ -383,3 +383,34 @@ test("a missing label lists the labels that exist", async () => {
   assert.match(msg, /"School" was not found/);
   assert.match(msg, /INBOX, Skole/);
 });
+
+test("gemini: retries a busy model, then falls back to the next one", async () => {
+  const gem = await import("../src/gemini.ts");
+  const sample = sampleExtraction(await load());
+  const calls: string[] = [];
+  const busy = () => Object.assign(new Error('{"error":{"code":503,"message":"high demand"}}'), { status: 503 });
+  const out = await gem.extractWithGemini("S", "U", {
+    sleep: async () => {},
+    client: {
+      models: {
+        generateContent: async (req: any) => {
+          calls.push(req.model);
+          if (req.model === gem.DEFAULT_GEMINI_MODEL) throw busy();
+          return { text: JSON.stringify(sample) } as any;
+        },
+      },
+    },
+  });
+  assert.deepEqual(out, sample);
+  assert.deepEqual(calls, [gem.DEFAULT_GEMINI_MODEL, gem.DEFAULT_GEMINI_MODEL, gem.GEMINI_FALLBACKS[0]]);
+  assert.equal(gem.statusOf(new Error('{"error":{"code":404}}')), 404);
+
+  await assert.rejects(
+    gem.extractWithGemini("S", "U", { sleep: async () => {}, client: { models: { generateContent: async () => { throw busy(); } } } }),
+    /Every Gemini model was busy/,
+  );
+  await assert.rejects(
+    gem.extractWithGemini("S", "U", { sleep: async () => {}, client: { models: { generateContent: async () => { throw Object.assign(new Error("bad key"), { status: 400 }); } } } }),
+    /bad key/,
+  );
+});
