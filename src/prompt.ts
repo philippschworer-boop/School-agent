@@ -25,6 +25,7 @@ Checklist (prep):
 Links:
 - When a message points the parent to a web page to act on (a shared document to write in, a sign-up sheet, a form, a payment page), copy that address exactly into "link" on the item it belongs to (a to-do, an event or a question), and make the item say what to do there, e.g. "Write what you will bring for the Christmas breakfast in the shared doc". Never make up or shorten an address. If the address is not written out in the message, leave link null.
 - A task that is simply done on that page (write what you bring in the shared doc, sign up) is a to-do with its link. If the message gives no deadline, leave due_date null and do not add a question about it: only ask the parent about dates that actually matter.
+- Standing requests without a deadline ("please return the library book", "bring a family photo when you can") are to-dos too: due_date null, date_certainty "unclear", and no question. Never drop them just because they have no date.
 
 Calendar:
 - Propose an entry for every dated thing that makes a school day different from a normal one: trips and outings (a park visit, a museum, a walk in the woods), dress-up days, sports or swimming days, items to return on a date, form and payment deadlines, performances, closures, early finishes. Weekly or fortnightly plans from the teacher are a common source: add each dated activity in them.

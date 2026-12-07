@@ -565,3 +565,14 @@ test("an undated to-do with a link is kept as a to-do, not turned into a questio
   assert.equal(extraction.prep[0].link, "https://docs.example/d/1");
   assert.equal(extraction.needs_confirmation.length, 0);
 });
+
+test("an undated to-do without a link is kept, with no 'when' question", () => {
+  const m = { id: "m_book", kind: "email" as const, sentAt: `${DAY}T08:00:00Z`, from: "t@lfph.example", subject: "Bibliothèque", body: "Merci de rapporter le livre de bibliothèque." };
+  const raw = {
+    today: [], calendar: [], needs_confirmation: [], ignored_sources: [],
+    prep: [{ category: "bring" as const, what: "Bring back the library book", child: null, due_date: null, due_time: null, date_certainty: "unclear" as const, owner: "parent" as const, link: null, source: m.id, quote: "Merci de rapporter le livre de bibliothèque." }],
+  };
+  const { extraction } = guard(raw, [m], TZ);
+  assert.equal(extraction.prep.length, 1);
+  assert.equal(extraction.needs_confirmation.length, 0);
+});

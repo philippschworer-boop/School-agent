@@ -52,12 +52,27 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
         link: c.link ?? null,
       })),
   ].sort((a, b) => a.date.localeCompare(b.date));
-  // Every shared doc, sign-up sheet or payment page still relevant, dated or not.
-  const links = [
-    ...x.prep.filter((p) => p.link).map((p) => ({ link: p.link!, text: p.what, date: p.due_date, child: p.child })),
+  // Everything a parent has to do (sign, pay, fill in, reply), plus any shared doc or sign-up page.
+  // Tomorrow's to-dos are left out: they already have their own checklist above.
+  const ACTIONS: PrepItem["category"][] = ["sign", "pay", "do", "deadline"];
+  const prepActions = x.prep
+    // Undated to-dos (bring back a library book) have no day to sit under, so they always go here.
+    .filter((p) => p.due_date !== record.tomorrow && (!p.due_date || p.link || ACTIONS.includes(p.category)))
+    .map((p) => ({
+      id: checkId(p.due_date, p.child, p.what),
+      text: `${VERB[p.category]}: ${p.what}`,
+      link: p.link ?? null,
+      date: p.due_date,
+      child: p.child,
+    }));
+  const seen = new Set(prepActions.flatMap((a) => (a.link ? [a.link] : [])));
+  const linkOnly = [
     ...x.calendar.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.topic, date: c.date, child: c.child })),
     ...x.needs_confirmation.filter((c) => c.link).map((c) => ({ link: c.link!, text: c.question, date: null, child: c.child })),
-  ].filter((l, i, all) => all.findIndex((o) => o.link === l.link) === i);
+  ]
+    .filter((l) => !seen.has(l.link) && seen.add(l.link))
+    .map((l) => ({ ...l, id: checkId(null, null, l.link) }));
+  const actions = [...prepActions, ...linkOnly].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
   const plan = record.calendarPlan.map(planLabel).filter((l): l is string => l !== null);
 
   return (
@@ -164,27 +179,30 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
         </section>
       )}
 
-      {links.length > 0 && (
+      {actions.length > 0 && (
         <section className="card">
-          <h2>Links to act on</h2>
+          <h2>Things to act on</h2>
           <ul className="plain">
-            {links.map((l) => {
-              const id = checkId(null, null, l.link);
-              return (
-                <li key={l.link}>
-                  <label className="check">
-                    <CheckBox id={id} initial={done.has(id)} />
-                    <span>
-                      {l.date ? <span className="when">{pretty(l.date)}</span> : null}
-                      {l.child ? <strong>{l.child}: </strong> : null}
-                      <a href={l.link} target="_blank" rel="noopener noreferrer">
-                        {l.text}
-                      </a>
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
+            {actions.map((t) => (
+              <li key={t.id}>
+                <label className="check">
+                  <CheckBox id={t.id} initial={done.has(t.id)} />
+                  <span>
+                    {t.date ? <span className="when">{pretty(t.date)}</span> : null}
+                    {t.child ? <strong>{t.child}: </strong> : null}
+                    {t.text}
+                    {t.link ? (
+                      <>
+                        {" "}
+                        <a href={t.link} target="_blank" rel="noopener noreferrer">
+                          Open link
+                        </a>
+                      </>
+                    ) : null}
+                  </span>
+                </label>
+              </li>
+            ))}
           </ul>
         </section>
       )}

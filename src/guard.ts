@@ -55,12 +55,15 @@ export function guard(raw: Extraction, messages: SchoolMessage[], timeZone: stri
     if (!known(p.source, `prep "${p.what}"`)) return false;
     checkLink(p, `"${p.what}"`);
     if (p.date_certainty === "unclear" || !plausible(p.due_date, p.source)) {
+      const hadDate = p.due_date !== null;
       if (p.due_date) notes.push(`Cleared doubtful date ${p.due_date} on "${p.what}".`);
       p.due_date = null;
       p.due_time = null;
       p.date_certainty = "unclear";
       // A task done on a web page (fill in a shared doc) is shown under its link; asking "by when" adds nothing.
-      if (!p.link) askAbout(p.source, p.quote, p.child, `When is "${p.what}" needed?`, "The message does not give a clear date.");
+      // Undated to-dos are listed under Things to act on. Ask only when we threw away a date the model gave,
+      // since then there is a real day the parent may need to check.
+      if (!p.link && hadDate) askAbout(p.source, p.quote, p.child, `When is "${p.what}" needed?`, "The message does not give a clear date.");
     }
     const key = `${norm(p.child ?? "")}|${norm(p.what)}|${p.due_date}`;
     if (seenPrep.has(key)) return false;
