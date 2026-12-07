@@ -112,17 +112,20 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
       source: c.source,
     });
   }
+  // What to bring or wear goes under its day. Tasks (sign, pay, fill in) live in "Things to act on" only.
+  const ACTIONS: PrepItem["category"][] = ["sign", "pay", "do", "deadline"];
+  const isAction = (p: PrepItem) => !p.due_date || Boolean(p.link) || ACTIONS.includes(p.category);
   for (const p of x.prep) {
-    if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon) continue;
-    add(p.due_date, { child: p.child, text: sentence(p.what), detail: null, link: p.link ?? null, icon: "•", todo: true, quote: p.quote, source: p.source });
+    if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon || isAction(p)) continue;
+    const icon = p.category === "wear" ? "👕" : p.category === "bring" ? "🎒" : "📌";
+    add(p.due_date, { child: p.child, text: sentence(p.what), detail: null, link: null, icon, todo: true, quote: p.quote, source: p.source });
   }
   const coming = [...days].sort(([a], [b]) => a.localeCompare(b));
   // Everything a parent has to do (sign, pay, fill in, reply), plus any shared doc or sign-up page.
   // Tomorrow's to-dos are left out: they already have their own checklist above.
-  const ACTIONS: PrepItem["category"][] = ["sign", "pay", "do", "deadline"];
   const prepActions = x.prep
     // Undated to-dos (bring back a library book) have no day to sit under, so they always go here.
-    .filter((p) => p.due_date !== record.tomorrow && (!p.due_date || p.link || ACTIONS.includes(p.category)))
+    .filter((p) => p.due_date !== record.tomorrow && isAction(p))
     .map((p) => ({
       id: checkId(p.due_date, p.child, englishOf(p)),
       text: sentence(p.what),
@@ -237,6 +240,7 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
           <h2>
             {w.actOn} {openCount > 0 ? <span className="count">{openCount}</span> : <span className="count done">{w.allDone}</span>}
           </h2>
+          <p className="hint">{w.actOnHint}</p>
           <ul className="checklist">
             {actions.map((t) => (
               <li key={t.id}>
@@ -259,6 +263,7 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
       {coming.length > 0 && (
         <section className="card">
           <h2>{w.comingUp}</h2>
+          <p className="hint">{w.comingUpHint}</p>
           <ol className="timeline">
             {coming.map(([date, lines]) => (
               <li key={date}>
@@ -269,14 +274,11 @@ export function DigestView({ record, done, lang = "en" }: { record: DigestRecord
                 <ul>
                   {lines.map((r, i) => (
                     <li key={i} className={r.todo ? "todo" : undefined}>
-                      {!r.todo && (
-                        <span className="icon sm" aria-hidden>
-                          {r.icon}
-                        </span>
-                      )}
+                      <span className="icon sm" aria-hidden>
+                        {r.icon}
+                      </span>
                       <span>
                         {who(r.child)}
-                        {r.todo ? <span className="bring">{w.toDo}</span> : null}
                         {r.text}
                         {r.detail ? <span className="meta"> · {r.detail}</span> : null}
                         <span className="item-actions">
