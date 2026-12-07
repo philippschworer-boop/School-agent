@@ -6,6 +6,38 @@ import { checkId } from "../src/checks.ts";
 import { sentence, usefulNotes } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 
+type Kind = "trip" | "dress_up_day" | "return_item" | "form_deadline" | "payment_deadline" | "event" | "closure" | "other";
+
+/** A small picture for each kind of day, so a busy week can be scanned at a glance. */
+function iconFor(kind: Kind | "todo", topic: string): string {
+  const t = topic.toLowerCase();
+  if (/birthday|anniversaire/.test(t)) return "🎂";
+  if (/library|bcd|book|livre/.test(t)) return "📚";
+  if (/park|parc|forest|forêt/.test(t)) return "🌳";
+  if (/christmas|noël|noel/.test(t)) return "🎄";
+  if (/swim|piscine/.test(t)) return "🏊";
+  return { trip: "🚌", dress_up_day: "👕", return_item: "🎒", form_deadline: "✍️", payment_deadline: "💶", event: "🎈", closure: "🏠", other: "📌", todo: "✅" }[kind];
+}
+
+function weekdayShort(iso: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+}
+function dayNum(iso: string) {
+  return new Date(`${iso}T12:00:00Z`).getUTCDate();
+}
+function longDate(iso: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+function OpenLink({ href }: { href: string | null | undefined }) {
+  if (!href) return null;
+  return (
+    <a className="open" href={href} target="_blank" rel="noopener noreferrer">
+      Open ↗
+    </a>
+  );
+}
+
 function groupByChild<T extends { child: string | null }>(items: T[]): [string, T[]][] {
   const groups = new Map<string, T[]>();
   for (const i of items) groups.set(i.child ?? "Everyone", [...(groups.get(i.child ?? "Everyone") ?? []), i]);
@@ -34,17 +66,24 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
   const tomorrowItems = x.prep.filter((p) => p.due_date === record.tomorrow);
   const tomorrowEvents = x.calendar.filter((c) => c.date === record.tomorrow);
   // One entry per day: what happens that day first, then what to bring or do for it.
-  type Line = { child: string | null; text: string; detail: string | null; link: string | null };
+  type Line = { child: string | null; text: string; detail: string | null; link: string | null; icon: string; todo: boolean };
   const days = new Map<string, Line[]>();
   const add = (date: string, line: Line) => days.set(date, [...(days.get(date) ?? []), line]);
   for (const c of x.calendar) {
     if (!c.date || c.date <= record.tomorrow || c.date > horizon) continue;
     const time = c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`;
-    add(c.date, { child: c.child, text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`, detail: usefulNotes(c.topic, c.notes, c.location), link: c.link ?? null });
+    add(c.date, {
+      child: c.child,
+      text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`,
+      detail: usefulNotes(c.topic, c.notes, c.location),
+      link: c.link ?? null,
+      icon: iconFor(c.kind, c.topic),
+      todo: false,
+    });
   }
   for (const p of x.prep) {
     if (!p.due_date || p.due_date <= record.tomorrow || p.due_date > horizon) continue;
-    add(p.due_date, { child: p.child, text: sentence(p.what), detail: null, link: p.link ?? null });
+    add(p.due_date, { child: p.child, text: sentence(p.what), detail: null, link: p.link ?? null, icon: "•", todo: true });
   }
   const coming = [...days].sort(([a], [b]) => a.localeCompare(b));
   // Everything a parent has to do (sign, pay, fill in, reply), plus any shared doc or sign-up page.
@@ -70,79 +109,80 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
   const actions = [...prepActions, ...linkOnly].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
   const plan = record.calendarPlan.map(planLabel).filter((l): l is string => l !== null);
 
+  const openCount = actions.filter((a) => !done.has(a.id)).length;
+  const who = (child: string | null) => (showChild && child ? <span className="who">{child}</span> : null);
+
   return (
     <>
-      <section className="card tomorrow">
-        <h2>Tomorrow · {pretty(record.tomorrow)}</h2>
+      <section className="hero">
+        <p className="eyebrow">Tomorrow</p>
+        <h2 className="hero-date">{longDate(record.tomorrow)}</h2>
+
+        {tomorrowEvents.length === 0 && tomorrowItems.length === 0 && <p className="calm">A normal school day. Nothing special planned.</p>}
+
         {tomorrowEvents.length > 0 && (
-          <ul className="plain happening">
-            {tomorrowEvents.map((c, i) => (
-              <li key={i}>
-                <strong>
-                  {showChild && c.child ? `${c.child}: ` : ""}
-                  {c.topic}
-                </strong>
-                {c.all_day ? "" : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`}
-                {c.location ? ` · ${c.location}` : ""}
-                {(() => {
-                  const n = usefulNotes(c.topic, c.notes, c.location);
-                  if (!n) return null;
-                  return n.length <= 60 ? <span className="aside"> · {n}</span> : <div className="quote">{n}</div>;
-                })()}
-                {c.link ? (
-                  <a href={c.link} target="_blank" rel="noopener noreferrer">
-                    Open link
-                  </a>
-                ) : null}
-              </li>
-            ))}
+          <ul className="events">
+            {tomorrowEvents.map((c, i) => {
+              const n = usefulNotes(c.topic, c.notes, c.location);
+              const meta = [c.all_day ? null : `${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`, c.location, n].filter(Boolean);
+              return (
+                <li key={i}>
+                  <span className="icon" aria-hidden>
+                    {iconFor(c.kind, c.topic)}
+                  </span>
+                  <div>
+                    <div className="event-title">
+                      {who(c.child)}
+                      {c.topic}
+                    </div>
+                    {meta.length > 0 && <div className="meta">{meta.join(" · ")}</div>}
+                    <OpenLink href={c.link} />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
-        {tomorrowItems.length === 0 && tomorrowEvents.length === 0 && <p className="empty">Nothing special planned.</p>}
-        {groupByChild(tomorrowItems).map(([child, items]) => (
-          <div key={child}>
-            {showChild ? <h3 className="child">{child}</h3> : null}
-            <ul className="plain">
-              {items.map((p, i) => (
-                <li key={i}>
-                  <label className="check">
-                    <CheckBox id={checkId(p.due_date, p.child, p.what)} initial={done.has(checkId(p.due_date, p.child, p.what))} />
-                    <span>
-                      {sentence(p.what)}
-                      {p.due_time ? ` by ${p.due_time}` : ""}
-                      {p.link ? (
-                        <>
-                          {" "}
-                          <a href={p.link} target="_blank" rel="noopener noreferrer">
-                            Open link
-                          </a>
-                        </>
-                      ) : null}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+
+        {tomorrowItems.length > 0 && (
+          <>
+            <p className="list-label">Pack and prepare</p>
+            {groupByChild(tomorrowItems).map(([child, items]) => (
+              <div key={child}>
+                {showChild ? <h3 className="child">{child}</h3> : null}
+                <ul className="checklist">
+                  {items.map((p, i) => {
+                    const id = checkId(p.due_date, p.child, p.what);
+                    return (
+                      <li key={i}>
+                        <label className="check">
+                          <CheckBox id={id} initial={done.has(id)} />
+                          <span>
+                            {sentence(p.what)}
+                            {p.due_time ? <span className="meta"> by {p.due_time}</span> : null}
+                          </span>
+                        </label>
+                        <OpenLink href={p.link} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </>
+        )}
       </section>
 
       {x.needs_confirmation.length > 0 && (
         <section className="card ask">
-          <h2>Needs your answer · not scheduled</h2>
-          <ul className="plain">
+          <h2>Needs your answer</h2>
+          <ul className="rows">
             {x.needs_confirmation.map((c, i) => (
               <li key={i}>
-                {showChild && c.child ? <strong>{c.child}: </strong> : null}
-                {c.question}
-                {c.link ? (
-                  <>
-                    {" "}
-                    <a href={c.link} target="_blank" rel="noopener noreferrer">
-                      Open link
-                    </a>
-                  </>
-                ) : null}
+                <div>
+                  {who(c.child)}
+                  {c.question} <OpenLink href={c.link} />
+                </div>
                 <div className="quote">
                   “{c.quote}” · {sourceTitle.get(c.source) ?? "message"}
                 </div>
@@ -152,72 +192,69 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
         </section>
       )}
 
-      {coming.length > 0 && (
-        <section className="card">
-          <h2>Coming up</h2>
-          <ul className="plain days">
-            {coming.map(([date, lines]) => (
-              <li key={date}>
-                <div className="day">{pretty(date)}</div>
-                <ul>
-                  {lines.map((r, i) => (
-                    <li key={i}>
-                      {showChild && r.child ? <strong>{r.child}: </strong> : null}
-                      {r.text}
-                      {r.link ? (
-                        <>
-                          {" "}
-                          <a href={r.link} target="_blank" rel="noopener noreferrer">
-                            Open link
-                          </a>
-                        </>
-                      ) : null}
-                      {r.detail && r.detail.length <= 60 ? <span className="aside"> · {r.detail}</span> : null}
-                      {r.detail && r.detail.length > 60 ? <div className="quote">{r.detail}</div> : null}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {actions.length > 0 && (
         <section className="card">
-          <h2>Things to act on</h2>
-          <ul className="plain">
+          <h2>
+            Things to act on {openCount > 0 ? <span className="count">{openCount}</span> : <span className="count done">all done</span>}
+          </h2>
+          <ul className="checklist">
             {actions.map((t) => (
               <li key={t.id}>
                 <label className="check">
                   <CheckBox id={t.id} initial={done.has(t.id)} />
                   <span>
-                    {t.date ? <span className="when">{pretty(t.date)}</span> : null}
-                    {showChild && t.child ? <strong>{t.child}: </strong> : null}
+                    {who(t.child)}
                     {t.text}
-                    {t.link ? (
-                      <>
-                        {" "}
-                        <a href={t.link} target="_blank" rel="noopener noreferrer">
-                          Open link
-                        </a>
-                      </>
-                    ) : null}
+                    {t.date ? <span className="due">{pretty(t.date)}</span> : null}
                   </span>
                 </label>
+                <OpenLink href={t.link} />
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {x.today.length > 0 && (
+      {coming.length > 0 && (
         <section className="card">
-          <h2>Today · {pretty(record.digestDate)}</h2>
-          <ul className="plain">
+          <h2>Coming up</h2>
+          <ol className="timeline">
+            {coming.map(([date, lines]) => (
+              <li key={date}>
+                <div className="datebox" aria-label={pretty(date)}>
+                  <span className="dow">{weekdayShort(date)}</span>
+                  <span className="dnum">{dayNum(date)}</span>
+                </div>
+                <ul>
+                  {lines.map((r, i) => (
+                    <li key={i} className={r.todo ? "todo" : undefined}>
+                      {!r.todo && (
+                        <span className="icon sm" aria-hidden>
+                          {r.icon}
+                        </span>
+                      )}
+                      <span>
+                        {who(r.child)}
+                        {r.todo ? <span className="bring">To do: </span> : null}
+                        {r.text}
+                        {r.detail ? <span className="meta"> · {r.detail}</span> : null} <OpenLink href={r.link} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {x.today.length > 0 && (
+        <section className="card quiet">
+          <h2>News from school today</h2>
+          <ul className="rows">
             {x.today.map((t, i) => (
               <li key={i}>
-                {showChild && t.child ? <strong>{t.child}: </strong> : null}
+                {who(t.child)}
                 {t.summary}
               </li>
             ))}
@@ -225,32 +262,10 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
         </section>
       )}
 
-      {plan.length > 0 && (
-        <section className="card">
-          <h2>Calendar · dry run, nothing written</h2>
-          <ul className="plain">
-            {plan.map((l, i) => (
-              <li key={i}>{l}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {record.notes.length > 0 && (
-        <section className="card notes">
-          <h2>About this run</h2>
-          <ul className="plain">
-            {record.notes.map((n, i) => (
-              <li key={i}>{n}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <details>
+      <details className="fineprint">
         <summary>
-          Read {record.messages.length} new email{record.messages.length === 1 ? "" : "s"} ·{" "}
-          {new Date(record.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+          Read {record.messages.length} new email{record.messages.length === 1 ? "" : "s"} on{" "}
+          {new Date(record.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Copenhagen" })}
         </summary>
         <ul>
           {record.messages.map((m) => (
@@ -258,6 +273,12 @@ export function DigestView({ record, done }: { record: DigestRecord; done: Set<s
               {m.kind === "classdojo" ? "ClassDojo · " : ""}
               {m.subject || m.from}
             </li>
+          ))}
+          {record.notes.map((n, i) => (
+            <li key={`n${i}`}>{n}</li>
+          ))}
+          {plan.map((l, i) => (
+            <li key={`p${i}`}>{l}</li>
           ))}
         </ul>
       </details>

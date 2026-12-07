@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f6f4ef" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f4f1ea" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

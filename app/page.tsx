@@ -22,35 +22,40 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   return (
     <main>
       <header className="top">
-        <h1>School digest</h1>
+        <div>
+          <h1>School</h1>
+          <p className="sub">Updated by itself at 6 PM on school days</p>
+        </div>
         <form action={logout}>
           <button className="link">Log out</button>
         </form>
       </header>
-      <p className="sub">Runs by itself at 6 PM on weekdays.</p>
-
-      {dates.length > 0 && (
-        <nav className="days" aria-label="Past digests">
-          {dates.map((d) => (
-            <a key={d} href={`/?date=${d}`} aria-current={d === date ? "page" : undefined}>
-              {pretty(d)}
-            </a>
-          ))}
-        </nav>
-      )}
 
       {record ? (
         <DigestView record={record} done={new Set(done)} />
       ) : (
         <section className="card">
-          <p className="empty">No digest for {pretty(date)} yet. Run it now to read that day's mail.</p>
+          <p className="meta">No digest for {pretty(date)} yet. Open "Update now" below to read that day's mail.</p>
         </section>
       )}
 
-      <section className="card">
-        <h2>Run for a day</h2>
-        <RunForm date={date} />
-      </section>
+      <details className="panel">
+        <summary>Update now or see an earlier day</summary>
+        <div>
+          {dates.length > 0 && (
+            <nav className="days" aria-label="Earlier digests">
+              {dates.map((d) => (
+                <a key={d} href={`/?date=${d}`} aria-current={d === date ? "page" : undefined}>
+                  {pretty(d)}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
+        <div>
+          <RunForm date={date} />
+        </div>
+      </details>
     </main>
   );
 }

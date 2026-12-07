@@ -9,7 +9,7 @@ const words = (s: string) =>
     .replace(/\p{M}/gu, "")
     .replace(/'s\b/g, "")
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 1 && !FILLER.has(w) && !/^\d+(st|nd|rd|th)?$/.test(w));
+    .filter((w) => w.length > 1 && !FILLER.has(w) && !/^\d+(st|nd|rd|th|e|er)$/.test(w));
 
 /** The event's note, or null when it only repeats the title ("Celebrating Eva's 4th birthday in class"). */
 export function usefulNotes(topic: string, notes: string | null | undefined, location?: string | null): string | null {
