@@ -6,6 +6,7 @@ import { appPassword, checkPassword, SESSION_COOKIE, SESSION_MAX_AGE } from "../
 import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate } from "../src/dates.ts";
 import { runAndSave } from "../src/service.ts";
+import { loadDone, saveDone } from "../src/store.ts";
 import { requireSession } from "./session.ts";
 
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
@@ -41,4 +42,20 @@ export async function runNow(_prev: string | null, form: FormData): Promise<stri
     return e instanceof Error ? e.message : String(e);
   }
   redirect(`/?date=${date}`);
+}
+
+/** Ticks or unticks a checklist item. Returns false if it could not be saved. */
+export async function setDone(id: string, done: boolean): Promise<boolean> {
+  await requireSession();
+  if (!/^[a-f0-9]{16}$/.test(id)) return false;
+  try {
+    const ids = new Set(await loadDone());
+    if (done) ids.add(id);
+    else ids.delete(id);
+    await saveDone([...ids]);
+    return true;
+  } catch (e) {
+    console.error("Saving a tick failed:", e);
+    return false;
+  }
 }

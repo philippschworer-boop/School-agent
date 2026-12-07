@@ -2,6 +2,8 @@ import type { PlanStep } from "../src/calendar/plan.ts";
 import { addDays, pretty } from "../src/dates.ts";
 import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
+import { checkId } from "../src/checks.ts";
+import { CheckBox } from "./CheckBox.tsx";
 
 const VERB: Record<PrepItem["category"], string> = {
   bring: "Bring",
@@ -28,7 +30,7 @@ function planLabel(s: PlanStep): string | null {
   return null;
 }
 
-export function DigestView({ record }: { record: DigestRecord }) {
+export function DigestView({ record, done }: { record: DigestRecord; done: Set<string> }) {
   const x = record.extraction;
   const horizon = addDays(record.digestDate, 21);
   const sourceTitle = new Map([
@@ -92,7 +94,7 @@ export function DigestView({ record }: { record: DigestRecord }) {
               {items.map((p, i) => (
                 <li key={i}>
                   <label className="check">
-                    <input type="checkbox" />
+                    <CheckBox id={checkId(p.due_date, p.child, p.what)} initial={done.has(checkId(p.due_date, p.child, p.what))} />
                     <span>
                       <span className="tag">{VERB[p.category]}</span>
                       {p.what}
@@ -166,15 +168,23 @@ export function DigestView({ record }: { record: DigestRecord }) {
         <section className="card">
           <h2>Links to act on</h2>
           <ul className="plain">
-            {links.map((l) => (
-              <li key={l.link}>
-                {l.date ? <span className="when">{pretty(l.date)}</span> : null}
-                {l.child ? <strong>{l.child}: </strong> : null}
-                <a href={l.link} target="_blank" rel="noopener noreferrer">
-                  {l.text}
-                </a>
-              </li>
-            ))}
+            {links.map((l) => {
+              const id = checkId(null, null, l.link);
+              return (
+                <li key={l.link}>
+                  <label className="check">
+                    <CheckBox id={id} initial={done.has(id)} />
+                    <span>
+                      {l.date ? <span className="when">{pretty(l.date)}</span> : null}
+                      {l.child ? <strong>{l.child}: </strong> : null}
+                      <a href={l.link} target="_blank" rel="noopener noreferrer">
+                        {l.text}
+                      </a>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

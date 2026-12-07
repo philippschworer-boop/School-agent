@@ -1,6 +1,6 @@
 import { loadConfig } from "../src/config.ts";
 import { isIsoDate, localDate, pretty } from "../src/dates.ts";
-import { listDigestDates, loadDigest } from "../src/store.ts";
+import { listDigestDates, loadDigest, loadDone } from "../src/store.ts";
 import { logout } from "./actions.ts";
 import { DigestView } from "./DigestView.tsx";
 import { RunForm } from "./RunForm.tsx";
@@ -17,7 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const dates = await listDigestDates();
   const { date: asked } = await searchParams;
   const date = asked && isIsoDate(asked) ? asked : (dates[0] ?? today);
-  const record = await loadDigest(date);
+  const [record, done] = await Promise.all([loadDigest(date), loadDone()]);
 
   return (
     <main>
@@ -40,7 +40,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       )}
 
       {record ? (
-        <DigestView record={record} />
+        <DigestView record={record} done={new Set(done)} />
       ) : (
         <section className="card">
           <p className="empty">No digest for {pretty(date)} yet. Run it now to read that day's mail.</p>

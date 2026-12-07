@@ -14,6 +14,7 @@ import type { DigestRecord } from "./pipeline.ts";
 
 const DIGESTS = "digests/";
 const MEMORY = "memory/";
+const DONE = "done/";
 const LOCAL = join(process.cwd(), ".data");
 const useBlob = () => Boolean(process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -86,4 +87,13 @@ export async function loadMemory(): Promise<Memory> {
 
 export async function saveMemory(memory: Memory): Promise<void> {
   await writeVersion(MEMORY, JSON.stringify(memory));
+}
+
+/** Ids of checklist items the family ticked off. */
+export async function loadDone(): Promise<string[]> {
+  return (await readLatest<string[]>(DONE)) ?? [];
+}
+
+export async function saveDone(ids: string[]): Promise<void> {
+  await writeVersion(DONE, JSON.stringify(ids.slice(-1000)));
 }
