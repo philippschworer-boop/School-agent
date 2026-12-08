@@ -714,3 +714,28 @@ test("an event note that repeats a same-day to-do is dropped", async () => {
   const y = withoutRepeats({ calendar: [{ topic: "Park visit", date: "2026-12-09", child: null, notes: "Morning only" }], prep: [{ what: "Pack wellies", due_date: "2026-12-09", child: null }] } as any);
   assert.equal(y.calendar[0].notes, "Morning only");
 });
+
+test("school website: finds the menu and this school year's calendar", async () => {
+  const { findLinks, calendarFor } = await import("../src/schoolsite.ts");
+  const html = `<a href="https://lfph.dk/wp-content/uploads/2026/11/liste-des-menus-.pdf">menus</a>
+    <a href="https://lfph.dk/wp-content/uploads/2024/12/les-14-allerg_nes-de-14-allergener.pdf">allergens</a>
+    <a href="https://lfph.dk/wp-content/uploads/2025/05/calendrier-2025-2026.pdf">2025</a>
+    <a href='/wp-content/uploads/2026/04/calendrier-2026-2027.pdf'>2026</a>`;
+  const links = findLinks(html, "https://lfph.dk/forside/kantine-menu/");
+  assert.equal(links.menu, "https://lfph.dk/wp-content/uploads/2026/11/liste-des-menus-.pdf");
+  assert.equal(calendarFor(links.calendars, "2026-12-08"), "https://lfph.dk/wp-content/uploads/2026/04/calendrier-2026-2027.pdf");
+  assert.equal(calendarFor(links.calendars, "2026-03-01"), "https://lfph.dk/wp-content/uploads/2025/05/calendrier-2025-2026.pdf");
+});
+
+test("holidays: next school day skips them, and the evening reminder fits the day", async () => {
+  const { eveningKind } = await import("../src/evening.ts");
+  const { noSchoolOn } = await import("../src/schoolsite.ts");
+  const off = noSchoolOn({ calendar: { source: "", fetchedAt: "", firstDay: null, lastDay: null, breaks: [{ from: "2026-12-19", to: "2027-01-03", label: "Vacances de Noël" }] } });
+  assert.equal(nextSchoolDay("2026-12-18", off), "2027-01-04");
+  assert.equal(eveningKind("2026-12-18", "2027-01-04", off), "holidays"); // last day before the break
+  assert.equal(eveningKind("2026-12-28", "2027-01-04", off), null); // quiet during the break
+  assert.equal(eveningKind("2027-01-03", "2027-01-04", off), "back"); // Sunday before school starts again
+  assert.equal(eveningKind("2026-12-08", "2026-12-09", off), "evening");
+  assert.equal(eveningKind("2026-12-11", "2026-12-14", off), null); // Friday: Sunday covers Monday
+  assert.equal(eveningKind("2026-12-13", "2026-12-14", off), "week");
+});

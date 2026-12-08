@@ -270,3 +270,7 @@ ol.steps li::before {
 header.top .sub strong { color: var(--ink); font-weight: 600; }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 a.cal-all { font-size: 0.85rem; font-weight: 600; text-decoration: none; color: var(--accent); white-space: nowrap; }
+section.hero .lunch, section.hero .holiday { margin: 6px 0 0; color: var(--hero-muted); font-size: 0.92rem; }
+section.hero .lunch span { color: var(--hero-ink); }
+section.card.menu summary { font-weight: 650; }
+section.card.menu ul.rows { margin-top: 10px; }

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { loadConfig } from "../src/config.ts";
-import { isIsoDate, localDate, pretty } from "../src/dates.ts";
+import { addDays, isIsoDate, localDate, pretty } from "../src/dates.ts";
 import { forFamily, getClass, OWNER } from "../src/families.ts";
 import { localize } from "../src/translate.ts";
 import { classTitle } from "../src/classname.ts";
-import { listDigestDates, loadDigest, loadTicks } from "../src/store.ts";
+import { listDigestDates, loadDigest, loadSchoolInfo, loadTicks, type SchoolInfo } from "../src/store.ts";
+import { breakOn } from "../src/schoolsite.ts";
 import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./actions.ts";
 import { words } from "./i18n.ts";
 import { CopyLink } from "./CopyLink.tsx";
@@ -39,7 +40,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   const dates = await listDigestDates();
   const { date: asked, welcome } = await searchParams;
   const date = asked && isIsoDate(asked) ? asked : (dates[0] ?? today);
-  const [record, ticks] = await Promise.all([loadDigest(date), loadTicks(family.id)]);
+  const [record, ticks, school] = await Promise.all([loadDigest(date), loadTicks(family.id), loadSchoolInfo().catch(() => ({}) as SchoolInfo)]);
   const cls = admin ? await getClass(ownerChild()) : null;
   const host = (await headers()).get("host") ?? "schoolagentphlf.vercel.app";
   const invite = cls ? `https://${host}/join/${cls.inviteCode}` : null;
@@ -70,7 +71,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome={Boolean(welcome)} />
 
       {record ? (
-        <DigestView record={localize(forFamily(record, family.child), lang)} done={new Set(ticks)} lang={lang} feed={`${host}/api/calendar/${homeKey(family.id)}.ics`} />
+        <DigestView
+          record={localize(forFamily(record, family.child), lang)}
+          done={new Set(ticks)}
+          lang={lang}
+          feed={`${host}/api/calendar/${homeKey(family.id)}.ics`}
+          school={{
+            lunch: Object.fromEntries((school.menu?.days ?? []).map((d) => [d.date, d.dishes])),
+            holiday: breakOn(school, addDays(record.digestDate, 1))?.label ?? null,
+          }}
+        />
       ) : (
         <section className="card">
           <p className="meta">{w.nothingYet}</p>

@@ -82,6 +82,8 @@ export interface RunOptions {
   memory?: Memory;
   /** Forget everything remembered and read the last month again, as on a first run. */
   startOver?: boolean;
+  /** Days without school from the school calendar (holidays, closures). */
+  noSchool?: (date: string) => boolean;
 }
 
 /**
@@ -118,7 +120,7 @@ export async function runDigest(
   const extraction = digestView(memory, fresh);
   const known = new Map([...sourceMessages(memory), ...messages].map((m) => [m.id, m]));
   const calendarPlan = planCalendar(extraction.calendar, []);
-  const tomorrow = nextSchoolDay(digestDate);
+  const tomorrow = nextSchoolDay(digestDate, opts.noSchool);
   const input = { digestDate, tomorrow, extraction, messages: [...known.values()], calendarPlan, horizonDays: HORIZON_DAYS, readCount: messages.length };
   const record: DigestRecord = {
     digestDate,

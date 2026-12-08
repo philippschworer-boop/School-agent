@@ -124,8 +124,30 @@ export function weekReminderFor(record: DigestRecord, monday: string, lang: Lang
   return { title: lang === "fr" ? "La semaine à l'école" : "This week at school", body: lines.join("\n") };
 }
 
+/** The evening before school starts again after a break: always sent, with anything planned. */
+export function backToSchoolFor(record: DigestRecord, day: string, lang: Lang = "en"): Reminder {
+  const fr = lang === "fr";
+  const plan = reminderFor(record, day, "evening", lang);
+  return {
+    title: fr ? "Reprise de l'école demain" : "Back to school tomorrow",
+    body: plan ? `${plan.title.replace(/^[^:]+:\s*/, "")}\n${plan.body}` : fr ? "L'école reprend demain." : "School starts again tomorrow.",
+  };
+}
+
+/** The last school day before a break. */
+export function holidaysFor(backOn: string, label: string | null, lang: Lang = "en"): Reminder {
+  const fr = lang === "fr";
+  const when = new Date(`${backOn}T12:00:00Z`).toLocaleDateString(fr ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return {
+    title: label ? `🎉 ${label}` : fr ? "🎉 Vacances" : "🎉 Holidays",
+    body: fr ? `Pas d'école jusqu'au retour, ${when}.` : `No school until ${when}.`,
+  };
+}
+
+export type ReminderKind = "evening" | "morning" | "week" | "back" | "holidays";
+
 /** Sends each family its own reminder about a day: class-wide items plus their own child's. */
-export async function remindFamilies(record: DigestRecord, day: string, when: "evening" | "morning" | "week"): Promise<number> {
+export async function remindFamilies(record: DigestRecord, day: string, when: ReminderKind, label: string | null = null): Promise<number> {
   const state = await loadPush();
   const families = new Set(state.subscriptions.map(familyOf));
   if (families.size === 0) return 0;
@@ -134,7 +156,14 @@ export async function remindFamilies(record: DigestRecord, day: string, when: "e
   for (const f of cls.families.filter((f) => families.has(f.id))) {
     const lang = f.lang ?? "en";
     const own = localize(forFamily(record, f.child), lang);
-    const reminder = when === "week" ? weekReminderFor(own, day, lang) : reminderFor(own, day, when, lang);
+    const reminder =
+      when === "week"
+        ? weekReminderFor(own, day, lang)
+        : when === "back"
+          ? backToSchoolFor(own, day, lang)
+          : when === "holidays"
+            ? holidaysFor(day, label, lang)
+            : reminderFor(own, day, when, lang);
     if (reminder) sent += await sendReminder(reminder, f.id);
   }
   return sent;

@@ -213,3 +213,7 @@ Forwarding, plus a filter on the school's address), with `IMAP_USER`,
 - On Sunday evening the phone reminder is an overview of the week ahead instead of just Monday.
 - Tap ⓘ next to any item to see the teacher's own sentence and which email it came from.
 - "Add to calendar" on each event opens it in the phone's calendar (an .ics file from `/api/ics`).
+
+## Canteen menu and school holidays
+
+Each evening run checks the school's canteen page (`CANTEEN_URL`, default the LFPH page). When the menu PDF or this school year's calendar PDF changes, Gemini reads it once and the result is kept in Blob (`school/`). The menu shows tomorrow's lunch and the next days; the calendar's holidays make "tomorrow" skip them, keep reminders quiet during breaks, send a short "holidays" note on the last day and "Back to school tomorrow" the evening before school starts again. `CLASS_NAME` and `SCHOOL_NAME` set the page title.

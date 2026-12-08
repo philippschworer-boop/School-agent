@@ -23,10 +23,10 @@ export function pretty(isoDate: string): string {
   });
 }
 
-/** Next school day: skips Saturday and Sunday. Holidays are not known here. */
-export function nextSchoolDay(isoDate: string): string {
+/** Next school day: skips Saturday, Sunday and, when given, days without school (holidays). */
+export function nextSchoolDay(isoDate: string, noSchool: (d: string) => boolean = () => false): string {
   let next = addDays(isoDate, 1);
-  while (["Saturday", "Sunday"].includes(weekday(next))) next = addDays(next, 1);
+  for (let i = 0; i < 120 && (["Saturday", "Sunday"].includes(weekday(next)) || noSchool(next)); i++) next = addDays(next, 1);
   return next;
 }
 

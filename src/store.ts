@@ -158,3 +158,25 @@ export async function loadEvening(): Promise<EveningState | null> {
 export async function saveEvening(state: EveningState): Promise<void> {
   await writeVersion(EVENING, JSON.stringify(state));
 }
+
+const SCHOOL = "school/";
+
+/** The canteen menu and the school calendar, read from the school's website. */
+export interface SchoolInfo {
+  menu?: { source: string; fetchedAt: string; days: { date: string; dishes: string }[] };
+  calendar?: {
+    source: string;
+    fetchedAt: string;
+    firstDay: string | null;
+    lastDay: string | null;
+    breaks: { from: string; to: string; label: string }[];
+  };
+}
+
+export async function loadSchoolInfo(): Promise<SchoolInfo> {
+  return (await readLatest<SchoolInfo>(SCHOOL)) ?? {};
+}
+
+export async function saveSchoolInfo(info: SchoolInfo): Promise<void> {
+  await writeVersion(SCHOOL, JSON.stringify(info));
+}
