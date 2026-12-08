@@ -296,3 +296,13 @@ ul.how li { margin: 2px 0; }
 .card.setup.done .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .card.setup.done p.ok { margin: 0; }
 details.more { margin-top: 6px; } details.more > summary { color: var(--accent); font-weight: 600; font-size: 0.9rem; padding: 8px 0; }
+.about { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.about h2 { font-size: 0.95rem; margin: 0 0 8px; }
+.about ul { list-style: none; padding: 0; margin: 0 0 8px; font-size: 0.88rem; line-height: 1.45; }
+.about ul li { margin: 4px 0; }
+.about ul.does li { color: var(--ink); }
+.about ul.doesnt li { color: var(--muted); }
+.about a, main.privacy a { color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+main.privacy { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+main.privacy h1 { font-size: 1.5rem; margin: 4px 0 16px; }
+.family .usage { display: block; font-size: 0.78rem; }

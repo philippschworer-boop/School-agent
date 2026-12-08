@@ -5,7 +5,8 @@ import { addDays, isIsoDate, localDate, pretty } from "../src/dates.ts";
 import { forFamily, getClass, OWNER } from "../src/families.ts";
 import { localize } from "../src/translate.ts";
 import { classTitle } from "../src/classname.ts";
-import { listDigestDates, loadDigest, loadSchoolInfo, loadTicks, type SchoolInfo } from "../src/store.ts";
+import { lastSeen, listDigestDates, loadDigest, loadPush, loadSchoolInfo, loadTicks, markSeen, type SchoolInfo } from "../src/store.ts";
+import { familyOf } from "../src/push.ts";
 import { breakOn } from "../src/schoolsite.ts";
 import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./actions.ts";
 import { words } from "./i18n.ts";
@@ -41,6 +42,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   const date = asked && isIsoDate(asked) ? asked : (dates[0] ?? today);
   const [record, ticks, school] = await Promise.all([loadDigest(date), loadTicks(family.id), loadSchoolInfo().catch(() => ({}) as SchoolInfo)]);
   const cls = admin ? await getClass(ownerChild()) : null;
+  await markSeen(family.id, today).catch(() => undefined);
+  const [seen, push]: [Record<string, string>, Awaited<ReturnType<typeof loadPush>> | null] = admin
+    ? await Promise.all([lastSeen().catch(() => ({})), loadPush().catch(() => null)])
+    : [{}, null];
+  const remindersOn = new Set((push?.subscriptions ?? []).map(familyOf));
+  const usage = (id: string, joinedAt: string) =>
+    [w.joined(pretty(joinedAt.slice(0, 10))), seen[id] ? w.lastOpened(seen[id] === today ? w.today : pretty(seen[id])) : w.notOpened, remindersOn.has(id) ? w.remindersOnShort : null]
+      .filter(Boolean)
+      .join(" · ");
   const host = (await headers()).get("host") ?? "schoolagentphlf.vercel.app";
   const invite = cls ? `https://${host}/join/${cls.inviteCode}` : null;
 
@@ -91,13 +101,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
           <h2>{w.inviteTitle}</h2>
           <p className="meta">{w.inviteText}</p>
           <CopyLink url={invite} lang={lang} />
-          <p className="list-label dark">{w.families(cls.families.length)}</p>
+          <p className="list-label dark">
+            {w.families(cls.families.length)} · {w.openedThisWeek(cls.families.filter((f) => seen[f.id] && seen[f.id] >= addDays(today, -6)).length)} ·{" "}
+            {w.withReminders(cls.families.filter((f) => remindersOn.has(f.id)).length)}
+          </p>
           <ul className="rows">
             {cls.families.map((f) => (
               <li key={f.id} className="family">
                 <span>
                   {f.child}
                   {f.id === OWNER ? <span className="meta"> · {w.you}</span> : null}
+                  <span className="meta usage">{usage(f.id, f.joinedAt)}</span>
                 </span>
                 {f.id !== OWNER && (
                   <form action={removeFamilyAction}>
@@ -134,6 +148,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
             <RunForm date={date} />
           </div>
         )}
+        <p className="meta">
+          <a href={`/privacy?lang=${lang}`}>{lang === "fr" ? "Protection des données" : "Data protection"}</a>
+        </p>
         <div>
           <form action={logout}>
             <button className="link">{w.logout}</button>

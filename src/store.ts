@@ -180,3 +180,60 @@ export async function loadSchoolInfo(): Promise<SchoolInfo> {
 export async function saveSchoolInfo(info: SchoolInfo): Promise<void> {
   await writeVersion(SCHOOL, JSON.stringify(info));
 }
+
+const SEEN = "seen/";
+const seenNow = new Set<string>();
+
+/** Notes the day a family last opened the app: one empty file per family, named by the day. */
+export async function markSeen(familyId: string, day: string): Promise<void> {
+  const key = `${familyId}/${day}`;
+  if (seenNow.has(key)) return;
+  seenNow.add(key);
+  const prefix = `${SEEN}${familyId}/`;
+  if (!useBlob()) {
+    await mkdir(join(LOCAL, prefix), { recursive: true });
+    await writeFile(join(LOCAL, prefix, `${day}.json`), "{}");
+    return;
+  }
+  const { blobs } = await list({ prefix, limit: 100 });
+  if (blobs.some((b) => b.pathname === `${prefix}${day}.json`)) return;
+  await put(`${prefix}${day}.json`, "{}", { access: "private", addRandomSuffix: false, contentType: "application/json" });
+  const old = blobs.map((b) => b.pathname);
+  if (old.length) await del(old).catch(() => undefined);
+}
+
+/** The last day each family opened the app, by family id. */
+export async function lastSeen(): Promise<Record<string, string>> {
+  const paths: string[] = [];
+  if (!useBlob()) {
+    for (const id of await readdir(join(LOCAL, SEEN)).catch(() => [] as string[])) {
+      for (const n of await readdir(join(LOCAL, SEEN, id)).catch(() => [] as string[])) paths.push(`${SEEN}${id}/${n}`);
+    }
+  } else {
+    paths.push(...(await list({ prefix: SEEN, limit: 1000 })).blobs.map((b) => b.pathname));
+  }
+  const out: Record<string, string> = {};
+  for (const p of paths) {
+    const m = /^seen\/([^/]+)\/(\d{4}-\d{2}-\d{2})\.json$/.exec(p);
+    if (m && (!out[m[1]] || m[2] > out[m[1]])) out[m[1]] = m[2];
+  }
+  return out;
+}
+
+/** Deletes what is kept for one family: ticks, last visit and phone reminders. */
+export async function forgetFamily(familyId: string): Promise<void> {
+  if (!familyId || familyId === "owner" || familyId.includes("/")) return;
+  const push = await loadPush();
+  if (push.subscriptions.some((s) => s.familyId === familyId)) {
+    await savePush({ ...push, subscriptions: push.subscriptions.filter((s) => s.familyId !== familyId) });
+  }
+  for (const prefix of [`ticks/${familyId}/`, `${SEEN}${familyId}/`]) {
+    if (!useBlob()) {
+      const { rm } = await import("node:fs/promises");
+      await rm(join(LOCAL, prefix), { recursive: true, force: true });
+      continue;
+    }
+    const { blobs } = await list({ prefix, limit: 1000 });
+    if (blobs.length) await del(blobs.map((b) => b.pathname));
+  }
+}

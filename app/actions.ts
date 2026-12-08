@@ -1,5 +1,6 @@
 "use server";
 
+import { forgetFamily } from "../src/store.ts";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { appPassword, checkPassword, readSession, SESSION_COOKIE, SESSION_MAX_AGE } from "../src/auth.ts";
@@ -113,7 +114,9 @@ export async function testPush(): Promise<number> {
 
 export async function removeFamilyAction(form: FormData): Promise<void> {
   await requireAdmin();
-  await removeFamily(ownerChild(), String(form.get("id") ?? ""));
+  const id = String(form.get("id") ?? "");
+  await removeFamily(ownerChild(), id);
+  await forgetFamily(id).catch(() => undefined);
   redirect("/#families");
 }
 
