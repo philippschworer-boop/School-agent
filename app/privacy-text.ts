@@ -30,7 +30,7 @@ export function privacyText(lang: Lang, owner: string): PrivacyText {
         { h: "Qui fait tourner l'app", p: [`LFPH Digest est un outil non officiel, fait par un parent de la classe (la famille de ${owner}) pour les parents de la classe. L'école n'y est pas associée.`] },
         { h: "Ce qui est lu", p: ["Seulement les e-mails de l'école arrivés dans la boîte e-mail de ce parent, dans un dossier « School ». Ces e-mails peuvent contenir les prénoms d'autres enfants (anniversaires, mascotte de la classe)."] },
         { h: "Ce qui est envoyé ailleurs", p: [
-          "Le texte de ces e-mails, avec leurs photos et PDF, est envoyé à Google (API Gemini) pour en faire le résumé et la traduction. Pour l'Europe, Google indique ne pas utiliser ces données pour améliorer ses produits ; il les garde un temps limité pour détecter les abus.",
+          "Le texte de ces e-mails, avec leurs photos et PDF, est envoyé à Google (API Gemini) pour en faire le résumé et la traduction. L'app utilise l'offre payante de Google : selon les conditions de Google, ces données ne servent pas à améliorer ses produits ; Google les garde un temps limité pour détecter les abus.",
           "L'app et ses données sont hébergées chez Vercel (stockage « Blob »).",
           "Les rappels passent par le service de notifications de votre téléphone (Apple ou Google). Ils contiennent le programme du jour, sans votre nom.",
         ] },
@@ -57,7 +57,7 @@ export function privacyText(lang: Lang, owner: string): PrivacyText {
       { h: "Who runs it", p: [`LFPH Digest is an unofficial tool made by a parent in the class (${owner}'s family) for the class parents. The school is not involved.`] },
       { h: "What it reads", p: ["Only the school emails that arrive in that parent's mailbox, in a folder called \"School\". These emails can include other children's first names (birthdays, the class mascot)."] },
       { h: "Where it is sent", p: [
-        "The text of those emails, with their photos and PDFs, is sent to Google (the Gemini API) to sum them up and translate them. For Europe, Google says it does not use this data to improve its products; it keeps it for a limited time to detect abuse.",
+        "The text of those emails, with their photos and PDFs, is sent to Google (the Gemini API) to sum them up and translate them. The app uses Google's paid service: under Google's terms, this data is not used to improve its products; Google keeps it for a limited time to detect abuse.",
         "The app and its data are hosted by Vercel (Blob storage).",
         "Reminders go through your phone's own notification service (Apple or Google). They hold the day's plan, not your name.",
       ] },

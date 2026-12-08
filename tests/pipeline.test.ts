@@ -458,7 +458,8 @@ test("gemini: retries a busy model, then falls back to the next one", async () =
     },
   });
   assert.deepEqual(out, sample);
-  assert.deepEqual(calls, [gem.DEFAULT_GEMINI_MODEL, gem.DEFAULT_GEMINI_MODEL, gem.GEMINI_FALLBACKS[0]]);
+  // The cheapest model gets four tries before a pricier one is used.
+  assert.deepEqual(calls, [...Array(4).fill(gem.DEFAULT_GEMINI_MODEL), gem.GEMINI_FALLBACKS[0]]);
   assert.equal(gem.statusOf(new Error('{"error":{"code":404}}')), 404);
 
   await assert.rejects(
