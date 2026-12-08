@@ -703,3 +703,14 @@ test("ticks keep their id when the page switches to French", async () => {
   assert.equal(fr.extraction.prep[0].what, "Prendre une casquette");
   assert.equal(englishOf(fr.extraction.prep[0]), "Pack a cap");
 });
+
+test("an event note that repeats a same-day to-do is dropped", async () => {
+  const { withoutRepeats } = await import("../src/notes.ts");
+  const x = withoutRepeats({
+    calendar: [{ topic: "Library (BCD)", date: "2026-12-09", child: null, notes: "Bring back the library books" }],
+    prep: [{ what: "Pack the library books", due_date: "2026-12-09", child: null }],
+  } as any);
+  assert.equal(x.calendar[0].notes, "");
+  const y = withoutRepeats({ calendar: [{ topic: "Park visit", date: "2026-12-09", child: null, notes: "Morning only" }], prep: [{ what: "Pack wellies", due_date: "2026-12-09", child: null }] } as any);
+  assert.equal(y.calendar[0].notes, "Morning only");
+});

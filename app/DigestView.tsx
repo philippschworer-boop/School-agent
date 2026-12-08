@@ -6,7 +6,7 @@ import { checkId } from "../src/checks.ts";
 import { CalendarButton } from "./CalendarButton.tsx";
 import { englishOf } from "../src/translate.ts";
 import { iconFor } from "../src/icons.ts";
-import { sentence, usefulNotes } from "../src/notes.ts";
+import { sentence, usefulNotes, withoutRepeats } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 import { locale, words, type Lang } from "./i18n.ts";
 
@@ -62,7 +62,7 @@ function planLabel(s: PlanStep): string | null {
 export function DigestView({ record, done, lang = "en", feed }: { record: DigestRecord; done: Set<string>; lang?: Lang; feed?: string }) {
   const w = words(lang);
   const loc = locale(lang);
-  const x = record.extraction;
+  const x = withoutRepeats(record.extraction);
   const horizon = addDays(record.digestDate, 21);
   const sourceTitle = new Map([
     ...Object.entries(record.sources ?? {}),

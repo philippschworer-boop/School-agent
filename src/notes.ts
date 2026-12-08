@@ -1,3 +1,5 @@
+import { topicSimilarity } from "./calendar/plan.ts";
+import type { CalendarProposal, PrepItem } from "./schema.ts";
 const FILLER = new Set(
   "the a an in on at of for to and with is are be will this that his her their class celebrating celebrate celebration day today tomorrow event school children kids".split(" "),
 );
@@ -30,4 +32,22 @@ export function usefulNotes(topic: string, notes: string | null | undefined, loc
 export function sentence(what: string): string {
   const t = what.trim().replace(/\.$/, "");
   return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/**
+ * An event's note that only repeats a to-do for the same day ("Bring back the
+ * library books" next to "Pack the library books") is dropped: the to-do,
+ * which can be ticked, is enough.
+ */
+export function withoutRepeats<X extends { calendar: CalendarProposal[]; prep: PrepItem[] }>(x: X): X {
+  return {
+    ...x,
+    calendar: x.calendar.map((c) => {
+      if (!c.notes || !c.date) return c;
+      const repeats = x.prep.some(
+        (p) => p.due_date === c.date && (!p.child || !c.child || p.child === c.child) && topicSimilarity(p.what, c.notes) >= 0.5,
+      );
+      return repeats ? { ...c, notes: "" } : c;
+    }),
+  };
 }

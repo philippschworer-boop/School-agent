@@ -9,7 +9,7 @@ import { iconFor } from "./icons.ts";
 import { forFamily, getClass } from "./families.ts";
 import { localize, type Lang } from "./translate.ts";
 import type { DigestRecord } from "./pipeline.ts";
-import { sentence, usefulNotes } from "./notes.ts";
+import { sentence, usefulNotes, withoutRepeats } from "./notes.ts";
 import { loadPush, savePush, type PushState } from "./store.ts";
 
 export interface Reminder {
@@ -75,7 +75,7 @@ export async function sendReminder(reminder: Reminder, familyId?: string): Promi
  */
 export function reminderFor(record: DigestRecord, day: string, when: "evening" | "morning", lang: Lang = "en"): Reminder | null {
   const fr = lang === "fr";
-  const x = record.extraction;
+  const x = withoutRepeats(record.extraction);
   const events = x.calendar.filter((c) => c.date === day);
   const items = x.prep.filter((p) => p.due_date === day);
   if (events.length === 0 && items.length === 0) return null;
