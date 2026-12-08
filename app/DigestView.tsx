@@ -256,11 +256,6 @@ export function DigestView({
         {school?.holiday ? (
           <p className="holiday">🎉 {school.holiday}</p>
         ) : null}
-        {school?.lunch[record.tomorrow] ? (
-          <p className="lunch">
-            🍽️ <span>{school.lunch[record.tomorrow]}</span>
-          </p>
-        ) : null}
 
         {tomorrowEvents.length === 0 && tomorrowItems.length === 0 && (
           <p className="calm">{w.normalDay}</p>
@@ -286,18 +281,20 @@ export function DigestView({
                     <div className="event-title">
                       {who(c.child)}
                       {c.topic}
-                    </div>
-                    {meta.length > 0 && (
-                      <div className="meta">{meta.join(" · ")}</div>
-                    )}
-                    <div className="item-actions">
-                      <OpenLink href={c.link} label={w.open} />
                       <Source
                         quote={c.quote}
                         title={sourceTitle.get(c.source)}
                         label={w.source}
                       />
                     </div>
+                    {meta.length > 0 && (
+                      <div className="meta">{meta.join(" · ")}</div>
+                    )}
+                    {c.link ? (
+                      <div className="item-actions">
+                        <OpenLink href={c.link} label={w.open} />
+                      </div>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -342,6 +339,12 @@ export function DigestView({
             ))}
           </>
         )}
+
+        {school?.lunch[record.tomorrow] ? (
+          <p className="lunch">
+            🍽️ {w.lunch}: <span>{school.lunch[record.tomorrow]}</span>
+          </p>
+        ) : null}
       </section>
 
       {x.needs_confirmation.length > 0 && (
@@ -480,7 +483,17 @@ export function DigestView({
         </section>
       )}
 
-      <details className="fineprint">
+    </>
+  );
+}
+
+/** What was read and when: for the panel at the bottom of the page. */
+export function Fineprint({ record, lang = "en" }: { record: DigestRecord; lang?: Lang }) {
+  const w = words(lang);
+  const loc = locale(lang);
+  const plan = record.calendarPlan.map(planLabel).filter((l): l is string => l !== null);
+  return (
+    <details className="fineprint">
         <summary>
           {w.readEmails(
             record.messages.length,
@@ -505,7 +518,6 @@ export function DigestView({
             <li key={`p${i}`}>{l}</li>
           ))}
         </ul>
-      </details>
-    </>
+    </details>
   );
 }

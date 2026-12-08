@@ -10,7 +10,7 @@ import { breakOn } from "../src/schoolsite.ts";
 import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./actions.ts";
 import { words } from "./i18n.ts";
 import { CopyLink } from "./CopyLink.tsx";
-import { DigestView } from "./DigestView.tsx";
+import { DigestView, Fineprint } from "./DigestView.tsx";
 import { PushToggle } from "./PushToggle.tsx";
 import { RunForm } from "./RunForm.tsx";
 import { InstallGuide } from "./InstallGuide.tsx";
@@ -50,13 +50,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <header className="top">
         <div>
           <h1>{classTitle()}</h1>
-          <p className="sub">
-            <strong>{w.calendarOf(family.child)}</strong> · {w.updatedShort}
-          </p>
+          <p className="sub">{w.calendarOf(family.child)}</p>
         </div>
         <div className="top-actions">
           <form action={switchLanguage}>
-            <button className="link">{w.language}</button>
+            <button className="pill">{w.language}</button>
           </form>
         </div>
       </header>
@@ -68,7 +66,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         </section>
       )}
 
-      <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome={Boolean(welcome)} />
+      {welcome ? <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome /> : null}
 
       {record ? (
         <DigestView
@@ -86,6 +84,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
           <p className="meta">{w.nothingYet}</p>
         </section>
       )}
+
+      {!welcome ? <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome={false} /> : null}
 
       <PushToggle lang={lang} />
 
@@ -112,13 +112,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
             ))}
           </ul>
           <form action={newInviteAction}>
-            <button className="secondary">{w.newLink}</button>
+            <button className="link">{w.newLink}</button>
           </form>
         </section>
       )}
 
       <details className="panel">
         <summary>{admin ? w.updateOrEarlier : w.earlierDay}</summary>
+        {record ? <Fineprint record={record} lang={lang} /> : null}
+        <p className="meta">{w.updatedDaily}</p>
         <div>
           {dates.length > 0 && (
             <nav className="days" aria-label="Earlier digests">

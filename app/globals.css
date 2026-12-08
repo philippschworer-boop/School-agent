@@ -274,3 +274,10 @@ section.hero .lunch, section.hero .holiday { margin: 6px 0 0; color: var(--hero-
 section.hero .lunch span { color: var(--hero-ink); }
 section.card.menu summary { font-weight: 650; }
 section.card.menu ul.rows { margin-top: 10px; }
+button.pill {
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; font-size: 0.8rem; font-weight: 600; box-shadow: var(--shadow);
+}
+section.hero .lunch { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.event-title details.src { vertical-align: middle; }
+details.panel .fineprint { margin: 0 0 10px; }
