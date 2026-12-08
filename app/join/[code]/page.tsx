@@ -1,3 +1,4 @@
+import { classTitle } from "../../../src/classname.ts";
 import { headers } from "next/headers";
 import { words, type Lang } from "../../i18n.ts";
 import { JoinForm } from "./JoinForm.tsx";
@@ -21,7 +22,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
           English
         </a>
       </nav>
-      <p className="eyebrow dark">School</p>
+      <p className="eyebrow dark">LFPH Digest · {classTitle()}</p>
       <h1>{w.joinTitle}</h1>
       <p className="meta">{w.joinText}</p>
       <JoinForm code={code} lang={lang} />

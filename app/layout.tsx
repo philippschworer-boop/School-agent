@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "School digest",
+  title: "LFPH Digest",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "School", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "LFPH", statusBarStyle: "default" },
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 

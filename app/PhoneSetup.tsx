@@ -1,6 +1,6 @@
 "use client";
 
-// One card to set up a phone: put School on the home screen, then turn on
+// One card to set up a phone: put LFPH Digest on the home screen, then turn on
 // reminders. Once both are done it shrinks to a single line.
 
 import { useEffect, useState } from "react";

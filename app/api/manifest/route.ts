@@ -9,8 +9,8 @@ export function GET(request: Request): Response {
   const k = new URL(request.url).searchParams.get("k") ?? "";
   const start = k && readSession(k, appPassword()) ? `/?k=${encodeURIComponent(k)}` : "/";
   const manifest = {
-    name: "School",
-    short_name: "School",
+    name: "LFPH Digest",
+    short_name: "LFPH Digest",
     description: "Tomorrow's school plan and what to pack",
     id: "/",
     start_url: start,
