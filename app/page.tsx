@@ -11,9 +11,8 @@ import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./a
 import { words } from "./i18n.ts";
 import { CopyLink } from "./CopyLink.tsx";
 import { DigestView, Fineprint } from "./DigestView.tsx";
-import { PushToggle } from "./PushToggle.tsx";
 import { RunForm } from "./RunForm.tsx";
-import { InstallGuide } from "./InstallGuide.tsx";
+import { PhoneSetup } from "./PhoneSetup.tsx";
 import { hasSessionCookie, homeKey, ownerChild, requireSession } from "./session.ts";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +65,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         </section>
       )}
 
-      {welcome ? <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome /> : null}
+      {welcome ? <PhoneSetup lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome /> : null}
 
       {record ? (
         <DigestView
@@ -85,9 +84,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         </section>
       )}
 
-      {!welcome ? <InstallGuide lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome={false} /> : null}
-
-      <PushToggle lang={lang} />
+      {!welcome ? <PhoneSetup lang={lang} homeKey={homeKey(family.id)} adopt={adopt} welcome={false} /> : null}
 
       {cls && invite && (
         <section className="card" id="families">

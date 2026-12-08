@@ -4,6 +4,7 @@ import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
 import { CalendarButton } from "./CalendarButton.tsx";
+import { Hint } from "./Hint.tsx";
 import { englishOf } from "../src/translate.ts";
 import { iconFor } from "../src/icons.ts";
 import { sentence, usefulNotes, withoutRepeats } from "../src/notes.ts";
@@ -242,6 +243,39 @@ export function DigestView({
   const who = (child: string | null) =>
     showChild && child ? <span className="who">{child}</span> : null;
 
+  const renderDay = ([date, lines]: [string, Line[]]) => (
+              <li key={date}>
+                <div className="datebox" aria-label={shortDate(date, loc)}>
+                  <span className="dow">{weekdayShort(date, loc)}</span>
+                  <span className="dnum">{dayNum(date)}</span>
+                </div>
+                <ul>
+                  {lines.map((r, i) => (
+                    <li key={i} className={r.todo ? "todo" : undefined}>
+                      <span className="icon sm" aria-hidden>
+                        {r.icon}
+                      </span>
+                      <span>
+                        {who(r.child)}
+                        {r.text}
+                        {r.detail ? (
+                          <span className="meta"> · {r.detail}</span>
+                        ) : null}
+                        <span className="item-actions">
+                          <OpenLink href={r.link} label={w.open} />
+                          <Source
+                            quote={r.quote}
+                            title={sourceTitle.get(r.source)}
+                            label={w.source}
+                          />
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+
   return (
     <>
       <section className="hero">
@@ -376,7 +410,7 @@ export function DigestView({
               <span className="count done">{w.allDone}</span>
             )}
           </h2>
-          <p className="hint">{w.actOnHint}</p>
+          <Hint id="act-on" text={w.actOnHint} />
           <ul className="checklist">
             {actions.map((t) => (
               <li key={t.id}>
@@ -410,41 +444,16 @@ export function DigestView({
               <CalendarButton feed={feed} label={w.addToCalendar} />
             ) : null}
           </div>
-          <p className="hint">{w.comingUpHint}</p>
+          <Hint id="coming-up" text={w.comingUpHint} />
           <ol className="timeline">
-            {coming.map(([date, lines]) => (
-              <li key={date}>
-                <div className="datebox" aria-label={shortDate(date, loc)}>
-                  <span className="dow">{weekdayShort(date, loc)}</span>
-                  <span className="dnum">{dayNum(date)}</span>
-                </div>
-                <ul>
-                  {lines.map((r, i) => (
-                    <li key={i} className={r.todo ? "todo" : undefined}>
-                      <span className="icon sm" aria-hidden>
-                        {r.icon}
-                      </span>
-                      <span>
-                        {who(r.child)}
-                        {r.text}
-                        {r.detail ? (
-                          <span className="meta"> · {r.detail}</span>
-                        ) : null}
-                        <span className="item-actions">
-                          <OpenLink href={r.link} label={w.open} />
-                          <Source
-                            quote={r.quote}
-                            title={sourceTitle.get(r.source)}
-                            label={w.source}
-                          />
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+            {coming.filter(([d]) => d <= addDays(record.tomorrow, 7)).map(renderDay)}
           </ol>
+          {coming.some(([d]) => d > addDays(record.tomorrow, 7)) && (
+            <details className="more">
+              <summary>{w.later(coming.filter(([d]) => d > addDays(record.tomorrow, 7)).length)}</summary>
+              <ol className="timeline">{coming.filter(([d]) => d > addDays(record.tomorrow, 7)).map(renderDay)}</ol>
+            </details>
+          )}
         </section>
       )}
 
