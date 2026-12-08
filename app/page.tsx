@@ -83,6 +83,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
           done={new Set(ticks)}
           lang={lang}
           feed={`${host}/api/calendar/${homeKey(family.id)}.ics`}
+          today={today}
           school={{
             lunch: Object.fromEntries((school.menu?.days ?? []).map((d) => [d.date, d.dishes])),
             holiday: breakOn(school, addDays(record.digestDate, 1))?.label ?? null,

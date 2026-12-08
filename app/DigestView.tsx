@@ -108,12 +108,15 @@ export function DigestView({
   lang = "en",
   feed,
   school,
+  today,
 }: {
   record: DigestRecord;
   done: Set<string>;
   lang?: Lang;
   feed?: string;
   school?: SchoolDays;
+  /** The family's local date, so a digest read on the day itself says Today. */
+  today?: string;
 }) {
   const w = words(lang);
   const loc = locale(lang);
@@ -244,47 +247,49 @@ export function DigestView({
     showChild && child ? <span className="who">{child}</span> : null;
 
   const renderDay = ([date, lines]: [string, Line[]]) => (
-              <li key={date}>
-                <div className="datebox" aria-label={shortDate(date, loc)}>
-                  <span className="dow">{weekdayShort(date, loc)}</span>
-                  <span className="dnum">{dayNum(date)}</span>
-                </div>
-                <ul>
-                  {lines.map((r, i) => (
-                    <li key={i} className={r.todo ? "todo" : undefined}>
-                      <span className="icon sm" aria-hidden>
-                        {r.icon}
-                      </span>
-                      <span>
-                        {who(r.child)}
-                        {r.text}
-                        {r.detail ? (
-                          <span className="meta"> · {r.detail}</span>
-                        ) : null}
-                        <span className="item-actions">
-                          <OpenLink href={r.link} label={w.open} />
-                          <Source
-                            quote={r.quote}
-                            title={sourceTitle.get(r.source)}
-                            label={w.source}
-                          />
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            );
+    <li key={date}>
+      <div className="datebox" aria-label={shortDate(date, loc)}>
+        <span className="dow">{weekdayShort(date, loc)}</span>
+        <span className="dnum">{dayNum(date)}</span>
+      </div>
+      <ul>
+        {lines.map((r, i) => (
+          <li key={i} className={r.todo ? "todo" : undefined}>
+            <span className="icon sm" aria-hidden>
+              {r.icon}
+            </span>
+            <span>
+              {who(r.child)}
+              {r.text}
+              {r.detail ? <span className="meta"> · {r.detail}</span> : null}
+              <span className="item-actions">
+                <OpenLink href={r.link} label={w.open} />
+                <Source
+                  quote={r.quote}
+                  title={sourceTitle.get(r.source)}
+                  label={w.source}
+                />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
 
   return (
     <>
       <section className="hero">
         <p className="eyebrow">
-          {record.tomorrow === addDays(record.digestDate, 1)
-            ? w.tomorrow
-            : school?.holiday
-              ? w.backToSchool
-              : w.nextSchoolDay}
+          {today && record.tomorrow === today
+            ? w.todayTitle
+            : today && record.tomorrow < today
+              ? w.pastDay
+              : record.tomorrow === addDays(record.digestDate, 1)
+                ? w.tomorrow
+                : school?.holiday
+                  ? w.backToSchool
+                  : w.nextSchoolDay}
         </p>
         <h2 className="hero-date">{longDate(record.tomorrow, loc)}</h2>
         {school?.holiday ? (
@@ -446,12 +451,23 @@ export function DigestView({
           </div>
           <Hint id="coming-up" text={w.comingUpHint} />
           <ol className="timeline">
-            {coming.filter(([d]) => d <= addDays(record.tomorrow, 7)).map(renderDay)}
+            {coming
+              .filter(([d]) => d <= addDays(record.tomorrow, 7))
+              .map(renderDay)}
           </ol>
           {coming.some(([d]) => d > addDays(record.tomorrow, 7)) && (
             <details className="more">
-              <summary>{w.later(coming.filter(([d]) => d > addDays(record.tomorrow, 7)).length)}</summary>
-              <ol className="timeline">{coming.filter(([d]) => d > addDays(record.tomorrow, 7)).map(renderDay)}</ol>
+              <summary>
+                {w.later(
+                  coming.filter(([d]) => d > addDays(record.tomorrow, 7))
+                    .length,
+                )}
+              </summary>
+              <ol className="timeline">
+                {coming
+                  .filter(([d]) => d > addDays(record.tomorrow, 7))
+                  .map(renderDay)}
+              </ol>
             </details>
           )}
         </section>
@@ -491,42 +507,49 @@ export function DigestView({
           </ul>
         </section>
       )}
-
     </>
   );
 }
 
 /** What was read and when: for the panel at the bottom of the page. */
-export function Fineprint({ record, lang = "en" }: { record: DigestRecord; lang?: Lang }) {
+export function Fineprint({
+  record,
+  lang = "en",
+}: {
+  record: DigestRecord;
+  lang?: Lang;
+}) {
   const w = words(lang);
   const loc = locale(lang);
-  const plan = record.calendarPlan.map(planLabel).filter((l): l is string => l !== null);
+  const plan = record.calendarPlan
+    .map(planLabel)
+    .filter((l): l is string => l !== null);
   return (
     <details className="fineprint">
-        <summary>
-          {w.readEmails(
-            record.messages.length,
-            new Date(record.createdAt).toLocaleString(loc, {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "Europe/Copenhagen",
-            }),
-          )}
-        </summary>
-        <ul>
-          {record.messages.map((m) => (
-            <li key={m.id}>
-              {m.kind === "classdojo" ? "ClassDojo · " : ""}
-              {m.subject || m.from}
-            </li>
-          ))}
-          {record.notes.map((n, i) => (
-            <li key={`n${i}`}>{n}</li>
-          ))}
-          {plan.map((l, i) => (
-            <li key={`p${i}`}>{l}</li>
-          ))}
-        </ul>
+      <summary>
+        {w.readEmails(
+          record.messages.length,
+          new Date(record.createdAt).toLocaleString(loc, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: "Europe/Copenhagen",
+          }),
+        )}
+      </summary>
+      <ul>
+        {record.messages.map((m) => (
+          <li key={m.id}>
+            {m.kind === "classdojo" ? "ClassDojo · " : ""}
+            {m.subject || m.from}
+          </li>
+        ))}
+        {record.notes.map((n, i) => (
+          <li key={`n${i}`}>{n}</li>
+        ))}
+        {plan.map((l, i) => (
+          <li key={`p${i}`}>{l}</li>
+        ))}
+      </ul>
     </details>
   );
 }
