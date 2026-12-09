@@ -106,8 +106,8 @@ export async function testPush(): Promise<number> {
   const fr = family.lang === "fr";
   return sendReminder(
     fr
-      ? { title: "Les rappels sont activés", body: "Vous recevrez le programme de demain à 18 h et un rappel à 7 h les jours où il se passe quelque chose." }
-      : { title: "LFPH Digest reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge at 7 AM on days with something special." },
+      ? { title: "Les rappels sont activés", body: "Vous recevrez le programme de demain à 18 h et un rappel avant 7 h les jours où il se passe quelque chose." }
+      : { title: "LFPH Digest reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge before 7 AM on days with something special." },
     family.id,
   );
 }

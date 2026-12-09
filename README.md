@@ -187,7 +187,7 @@ children) and a stubbed model, so they need no key and no network.
 ## Phone reminders
 
 The app can be added to a phone's home screen and send reminders through Web
-Push: tomorrow's plan at 6 PM (after the evening run) and a nudge at 7 AM, only
+Push: tomorrow's plan at 6 PM (after the evening run) and a nudge before 7 AM, only
 on days with something special. Turn them on in the app under "Reminders on
 this phone". On iPhone, add the page to the home screen from Safari first
 (Share, Add to Home Screen) and turn reminders on from there. The push keys are
