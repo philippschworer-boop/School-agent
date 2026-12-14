@@ -305,12 +305,6 @@ export function DigestView({
           <p className="holiday">🎉 {school.holiday}</p>
         ) : null}
 
-        {tomorrowStaff.length > 0 && (
-          <p className="staff-note">
-            👩‍🏫 {tomorrowStaff.map((c) => c.topic).join(" · ")}
-          </p>
-        )}
-
         {tomorrowEvents.length === 0 && tomorrowItems.length === 0 && (
           <p className="calm">{w.normalDay}</p>
         )}
@@ -394,10 +388,19 @@ export function DigestView({
           </>
         )}
 
-        {school?.lunch[record.tomorrow] ? (
-          <p className="lunch">
-            🍽️ {w.lunch}: <span>{school.lunch[record.tomorrow]}</span>
-          </p>
+        {tomorrowStaff.length > 0 || school?.lunch[record.tomorrow] ? (
+          <div className="hero-foot">
+            {tomorrowStaff.map((c, i) => (
+              <p key={i} className="staff-note">
+                👩‍🏫 <span>{c.topic}</span>
+              </p>
+            ))}
+            {school?.lunch[record.tomorrow] ? (
+              <p className="lunch">
+                🍽️ {w.lunch}: <span>{school.lunch[record.tomorrow]}</span>
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </section>
 

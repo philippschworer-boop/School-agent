@@ -306,5 +306,8 @@ details.more { margin-top: 6px; } details.more > summary { color: var(--accent);
 main.privacy { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
 main.privacy h1 { font-size: 1.5rem; margin: 4px 0 16px; }
 .family .usage { display: block; font-size: 0.78rem; }
-.hero .staff-note { margin: 10px 2px 0; font-size: 0.9rem; opacity: 0.85; }
 .timeline li.staff { opacity: 0.7; font-size: 0.92em; }
+section.hero .hero-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+section.hero .hero-foot .lunch { margin: 6px 0 0; padding-top: 0; border-top: 0; }
+section.hero .hero-foot .staff-note { margin: 0 0 6px; color: var(--hero-muted); font-size: 0.92rem; }
+section.hero .hero-foot .staff-note span { color: var(--hero-ink); }
