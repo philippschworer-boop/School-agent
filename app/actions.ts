@@ -141,3 +141,14 @@ export async function adoptSession(key: string): Promise<void> {
   if (!state.families.some((f) => f.id === data.f)) return;
   await startSession({ f: data.f, a: false });
 }
+
+/** Admin only: send the reminder for the latest plan again, and say what happened. */
+export async function resendReminder(_prev: string | null): Promise<string | null> {
+  await requireAdmin();
+  const { resendEvening } = await import("../src/evening.ts");
+  try {
+    return await resendEvening(loadConfig());
+  } catch (e) {
+    return `Failed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}

@@ -12,7 +12,7 @@ import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./a
 import { words } from "./i18n.ts";
 import { CopyLink } from "./CopyLink.tsx";
 import { DigestView, Fineprint } from "./DigestView.tsx";
-import { RunForm } from "./RunForm.tsx";
+import { ResendForm, RunForm } from "./RunForm.tsx";
 import { PhoneSetup } from "./PhoneSetup.tsx";
 import { hasSessionCookie, homeKey, ownerChild, requireSession } from "./session.ts";
 
@@ -176,6 +176,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         {admin && (
           <div>
             <RunForm date={date} />
+            <ResendForm />
           </div>
         )}
         <p className="meta">

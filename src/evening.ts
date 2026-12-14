@@ -8,7 +8,7 @@ import { remindFamilies, type ReminderKind } from "./push.ts";
 import { breakOn, noSchoolOn } from "./schoolsite.ts";
 import { sendDigestEmail } from "./send.ts";
 import { runAndSave } from "./service.ts";
-import { loadEvening, loadSchoolInfo, saveEvening } from "./store.ts";
+import { listDigestDates, loadDigest, loadEvening, loadPush, loadSchoolInfo, saveEvening } from "./store.ts";
 
 export interface EveningResult {
   date: string;
@@ -53,14 +53,15 @@ async function eveningRun(cfg: Config, date: string, waitFn?: (ms: number) => Pr
   const info = await loadSchoolInfo().catch(() => ({}));
   const kind = eveningKind(date, record.tomorrow, noSchoolOn(info));
   const label = kind === "holidays" ? (breakOn(info, addDays(date, 1))?.label ?? null) : null;
-  let pushError: string | undefined;
+  const problems: string[] = [];
   const pushed = kind
-    ? await remindFamilies(record, record.tomorrow, kind, label).catch((e) => {
-        pushError = e instanceof Error ? e.message : String(e);
+    ? await remindFamilies(record, record.tomorrow, kind, label, problems).catch((e) => {
+        problems.push(e instanceof Error ? e.message : String(e));
         console.error("Push failed:", e);
         return 0;
       })
     : 0;
+  const pushError = problems.length ? problems.join("; ").slice(0, 300) : undefined;
   await saveEvening({ date, at: new Date().toISOString(), done: true, pushed, kind, messages: record.messages.length, error: pushError });
   return { date, messages: record.messages.length, emailed: Boolean(cfg.smtp), pushed };
 }
@@ -70,6 +71,21 @@ async function eveningRun(cfg: Config, date: string, waitFn?: (ms: number) => Pr
  * during holidays; "back" the evening before school starts again after a break,
  * "holidays" on the last school day before one.
  */
+/** The admin's "Send tonight's reminder now": the latest digest's reminder, again, with what went wrong. */
+export async function resendEvening(cfg: Config, now = new Date()): Promise<string> {
+  const date = localDate(now, cfg.family.timeZone);
+  const latest = (await listDigestDates())[0];
+  const record = latest ? await loadDigest(latest) : null;
+  if (!record) return "No digest yet.";
+  const info = await loadSchoolInfo().catch(() => ({}));
+  const kind = eveningKind(date, record.tomorrow, noSchoolOn(info)) ?? "evening";
+  const label = kind === "holidays" ? (breakOn(info, addDays(date, 1))?.label ?? null) : null;
+  const problems: string[] = [];
+  const pushed = await remindFamilies(record, record.tomorrow, kind, label, problems);
+  const state = await loadPush();
+  return `Sent ${kind} reminder for ${record.tomorrow} to ${pushed} of ${state.subscriptions.length} phone(s).${problems.length ? ` Problems: ${problems.join("; ")}` : ""}`;
+}
+
 export function eveningKind(date: string, tomorrow: string, noSchool: (d: string) => boolean): ReminderKind | null {
   const schoolDay = (d: string) => !["Saturday", "Sunday"].includes(weekday(d)) && !noSchool(d);
   if (tomorrow === addDays(date, 1)) {

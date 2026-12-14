@@ -1,7 +1,19 @@
 "use client";
 
 import { useActionState } from "react";
-import { runNow } from "./actions.ts";
+import { resendReminder, runNow } from "./actions.ts";
+
+export function ResendForm() {
+  const [result, action, pending] = useActionState(resendReminder, null);
+  return (
+    <form action={action} className="run">
+      <button className="link" disabled={pending}>
+        {pending ? "Sending…" : "Send tonight's reminder again"}
+      </button>
+      {result && <p className="meta">{result}</p>}
+    </form>
+  );
+}
 
 export function RunForm({ date }: { date: string }) {
   const [error, action, pending] = useActionState(runNow, null);

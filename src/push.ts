@@ -47,7 +47,7 @@ export const familyOf = (s: PushState["subscriptions"][number]) => s.familyId ??
  * Sends to one family's phones, or to every phone when no family is given.
  * Drops phones that have unsubscribed. Returns how many got it.
  */
-export async function sendReminder(reminder: Reminder, familyId?: string): Promise<number> {
+export async function sendReminder(reminder: Reminder, familyId?: string, problems?: string[]): Promise<number> {
   const state = await loadPush();
   const targets = state.subscriptions.filter((s) => !familyId || familyOf(s) === familyId);
   if (!state.vapid || targets.length === 0) return 0;
@@ -61,8 +61,10 @@ export async function sendReminder(reminder: Reminder, familyId?: string): Promi
         sent++;
       } catch (e) {
         const status = (e as { statusCode?: number }).statusCode;
+        const body = (e as { body?: unknown }).body;
+        problems?.push(`${status ?? "error"}${body ? ` ${String(body).slice(0, 120)}` : e instanceof Error ? ` ${e.message}` : ""}`);
         if (status === 404 || status === 410) gone.push(s.endpoint);
-        else console.error("Push failed:", status ?? e);
+        else console.error("Push failed:", status ?? e, body ?? "");
       }
     }),
   );
@@ -149,7 +151,13 @@ export function holidaysFor(backOn: string, label: string | null, lang: Lang = "
 export type ReminderKind = "evening" | "morning" | "week" | "back" | "holidays";
 
 /** Sends each family its own reminder about a day: class-wide items plus their own child's. */
-export async function remindFamilies(record: DigestRecord, day: string, when: ReminderKind, label: string | null = null): Promise<number> {
+export async function remindFamilies(
+  record: DigestRecord,
+  day: string,
+  when: ReminderKind,
+  label: string | null = null,
+  problems?: string[],
+): Promise<number> {
   const state = await loadPush();
   const families = new Set(state.subscriptions.map(familyOf));
   if (families.size === 0) return 0;
@@ -166,7 +174,8 @@ export async function remindFamilies(record: DigestRecord, day: string, when: Re
           : when === "holidays"
             ? holidaysFor(day, label, lang)
             : reminderFor(own, day, when, lang);
-    if (reminder) sent += await sendReminder(reminder, f.id);
+    if (reminder) sent += await sendReminder(reminder, f.id, problems);
+    else problems?.push(`nothing to say about ${day} for ${f.child}`);
   }
   return sent;
 }
