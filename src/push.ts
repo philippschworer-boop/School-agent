@@ -10,7 +10,7 @@ import { forFamily, getClass } from "./families.ts";
 import { localize, type Lang } from "./translate.ts";
 import type { DigestRecord } from "./pipeline.ts";
 import { isStaffNote, sentence, usefulNotes, withoutRepeats } from "./notes.ts";
-import { loadPush, savePush, type PushState } from "./store.ts";
+import { beforeChange, loadPush, savePush, type PushState } from "./store.ts";
 
 export interface Reminder {
   title: string;
@@ -27,6 +27,7 @@ export async function vapidKeys(): Promise<{ publicKey: string; privateKey: stri
 }
 
 export async function addSubscription(sub: PushState["subscriptions"][number]): Promise<void> {
+  beforeChange();
   await vapidKeys();
   const state = await loadPush();
   const others = state.subscriptions.filter((s) => s.endpoint !== sub.endpoint);
@@ -34,6 +35,7 @@ export async function addSubscription(sub: PushState["subscriptions"][number]): 
 }
 
 export async function removeSubscription(endpoint: string): Promise<void> {
+  beforeChange();
   const state = await loadPush();
   await savePush({ ...state, subscriptions: state.subscriptions.filter((s) => s.endpoint !== endpoint) });
 }

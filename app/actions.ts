@@ -9,7 +9,7 @@ import { isIsoDate, localDate } from "../src/dates.ts";
 import { getClass, joinClass, newInviteCode, removeFamily, setFamilyLang } from "../src/families.ts";
 import { addSubscription, removeSubscription, sendReminder, vapidKeys } from "../src/push.ts";
 import { runAndSave } from "../src/service.ts";
-import { loadTicks, saveTicks } from "../src/store.ts";
+import { beforeChange, loadTicks, saveTicks } from "../src/store.ts";
 import { homeKey, ownerChild, requireAdmin, requireSession, startSession } from "./session.ts";
 
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
@@ -65,6 +65,7 @@ export async function setDone(id: string, done: boolean): Promise<boolean> {
   const { family } = await requireSession();
   if (!/^[a-f0-9]{16}$/.test(id)) return false;
   try {
+    beforeChange();
     const ticks = await loadTicks(family.id);
     if (done) ticks[id] = ticks[id] || new Date().toISOString();
     else delete ticks[id];
