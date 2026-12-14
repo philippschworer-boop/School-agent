@@ -61,7 +61,7 @@ export async function sendReminder(reminder: Reminder, familyId?: string, proble
   const state = await loadPush();
   const targets = state.subscriptions.filter((s) => !familyId || familyOf(s) === familyId);
   if (!state.vapid || targets.length === 0) return 0;
-  const options = { vapidDetails: { subject: "https://schoolagentphlf.vercel.app", ...state.vapid }, TTL: 6 * 3600 };
+  const options = { vapidDetails: { subject: "https://schoolagentphlf.vercel.app", ...state.vapid }, TTL: 6 * 3600, urgency: "high" as const };
   const gone: string[] = [];
   let sent = 0;
   await Promise.all(
@@ -190,7 +190,7 @@ export async function remindFamilies(
       sent += n;
       perFamily?.push(`${f.child} ${n}`);
     }
-    else problems?.push(`nothing to say about ${day} for ${f.child}`);
+    // Nothing special that day: no reminder, on purpose.
   }
   return sent;
 }

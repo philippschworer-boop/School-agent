@@ -752,3 +752,11 @@ test("the same task worded twice, one dated and one not, shows once with its dat
   // Different days stay apart.
   assert.equal(mergeTasks([dated, { ...dated, due_date: "2026-12-18" }] as any).length, 2);
 });
+
+test("evening alert: only when a reminder was due and reached no phone", async () => {
+  const { alertReason } = await import("../src/alert.ts");
+  assert.equal(alertReason({ kind: "evening", pushed: 3, phones: 3, problems: [] }), null);
+  assert.equal(alertReason({ kind: null, pushed: 0, phones: 3, problems: [] }), null); // quiet evening
+  assert.equal(alertReason({ kind: "evening", pushed: 0, phones: 0, problems: [] }), null); // nobody subscribed
+  assert.match(alertReason({ kind: "evening", pushed: 0, phones: 2, problems: ["403 BadJwtToken"] }) ?? "", /none of the 2.*403/);
+});

@@ -12,5 +12,6 @@ export async function GET(request: Request): Promise<Response> {
   if (!validCronRequest(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return new Response("Unauthorized", { status: 401 });
   }
-  return Response.json(await eveningUpdate(loadConfig(), { onlyIfMissing: true }));
+  const final = new URL(request.url).searchParams.has("late");
+  return Response.json(await eveningUpdate(loadConfig(), { onlyIfMissing: true, final }));
 }

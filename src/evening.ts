@@ -4,6 +4,7 @@
 
 import type { Config } from "./config.ts";
 import { addDays, localDate, weekday } from "./dates.ts";
+import { alertReason, sendAlert } from "./alert.ts";
 import { remindFamilies, type ReminderKind } from "./push.ts";
 import { breakOn, noSchoolOn } from "./schoolsite.ts";
 import { sendDigestEmail } from "./send.ts";
@@ -21,7 +22,7 @@ export interface EveningResult {
 
 export async function eveningUpdate(
   cfg: Config,
-  opts: { onlyIfMissing?: boolean; now?: Date; wait?: (ms: number) => Promise<void> } = {},
+  opts: { onlyIfMissing?: boolean; final?: boolean; now?: Date; wait?: (ms: number) => Promise<void> } = {},
 ): Promise<EveningResult> {
   const date = localDate(opts.now ?? new Date(), cfg.family.timeZone);
   const last = await loadEvening();
@@ -34,6 +35,10 @@ export async function eveningUpdate(
     const error = e instanceof Error ? e.message : String(e);
     console.error("Evening update failed:", error);
     await saveEvening({ date, at: new Date().toISOString(), done: false, error: error.slice(0, 300) }).catch(() => undefined);
+    // The last retry of the evening: tell a human, since nothing else will.
+    if (opts.final) await sendAlert(cfg, "tonight's update failed", `The evening update failed three times tonight, so no reminder went out.
+
+Error: ${error}`);
     throw e;
   }
 }
@@ -54,14 +59,19 @@ async function eveningRun(cfg: Config, date: string, waitFn?: (ms: number) => Pr
   const kind = eveningKind(date, record.tomorrow, noSchoolOn(info));
   const label = kind === "holidays" ? (breakOn(info, addDays(date, 1))?.label ?? null) : null;
   const problems: string[] = [];
+  const attempted: string[] = [];
   const pushed = kind
-    ? await remindFamilies(record, record.tomorrow, kind, label, problems).catch((e) => {
+    ? await remindFamilies(record, record.tomorrow, kind, label, problems, attempted).catch((e) => {
         problems.push(e instanceof Error ? e.message : String(e));
         console.error("Push failed:", e);
         return 0;
       })
     : 0;
   const pushError = problems.length ? problems.join("; ").slice(0, 300) : undefined;
+  const phones = (await loadPush().catch(() => ({ subscriptions: [] }))).subscriptions.length;
+  // A quiet evening (nothing special tomorrow) sends nothing on purpose; only a reminder that failed counts.
+  const reason = alertReason({ kind: attempted.length || problems.length ? kind : null, pushed, phones, problems });
+  if (reason) await sendAlert(cfg, "tonight's reminder didn't go out", reason);
   await saveEvening({ date, at: new Date().toISOString(), done: true, pushed, kind, messages: record.messages.length, error: pushError });
   return { date, messages: record.messages.length, emailed: Boolean(cfg.smtp), pushed };
 }
