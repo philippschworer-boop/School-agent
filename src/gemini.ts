@@ -9,25 +9,15 @@ import type { SchoolMessage } from "./types.ts";
 /** A text or inline-file part of a Gemini request. */
 export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
 
+/** Used for everything: reading emails, translating, the menu. Override with GEMINI_MODEL. */
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 /**
- * The cheapest stable model ($0.25 in / $1.50 out per 1M tokens, paid tier, Dec 2026).
- * Override with GEMINI_MODEL.
+ * Only used after the first model failed every retry: busy (503), rate-limited (429)
+ * or not offered to this key (404). Cheapest first: 3.1 Flash-Lite $0.25/$1.50,
+ * 3 Flash Preview $0.50/$3.00, 3.5 Flash $1.50/$9.00 (3.5 Flash-Lite is $0.30/$2.50).
  */
-export const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
-/**
- * Only used after the cheapest model failed every retry: busy (503), rate-limited (429)
- * or not offered to this key (404). Cheapest first: 3.5 Flash-Lite $0.30/$2.50,
- * 3 Flash Preview $0.50/$3.00, 3.5 Flash $1.50/$9.00.
- */
-export const GEMINI_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash"];
-/**
- * Reading the emails is the one job where a slip means a missed day, so it starts
- * one step up: 3.5 Flash-Lite ($0.30/$2.50). The cheapest model skipped days of a
- * weekly plan. Translation and the menu stay on the cheapest.
- * Override with GEMINI_EXTRACT_MODEL (GEMINI_MODEL still wins).
- */
-export const EXTRACT_GEMINI_MODEL = process.env.GEMINI_EXTRACT_MODEL || "gemini-3.5-flash-lite";
-/** Waits before each retry of the first (cheapest) model; other models get one quick retry. */
+export const GEMINI_FALLBACKS = ["gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash"];
+/** Waits before each retry of the first model; other models get one quick retry. */
 const FIRST_MODEL_WAITS = [2000, 10000, 30000];
 
 export class GeminiError extends Error {}
@@ -49,10 +39,7 @@ export async function extractWithGemini(
   opts: GeminiOptions = {},
   messages: SchoolMessage[] = [],
 ): Promise<Extraction> {
-  return geminiJson(systemPrompt, withMedia(userPrompt, messages), extractionJsonSchema(), parseGeminiText, {
-    ...opts,
-    model: opts.model ?? EXTRACT_GEMINI_MODEL,
-  });
+  return geminiJson(systemPrompt, withMedia(userPrompt, messages), extractionJsonSchema(), parseGeminiText, opts);
 }
 
 /** The prompt, followed by each photo or scanned PDF, labelled with the message it came with. */
