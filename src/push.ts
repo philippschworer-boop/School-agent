@@ -41,6 +41,16 @@ export async function removeSubscription(endpoint: string): Promise<void> {
 }
 
 /** Phones subscribed before families existed belong to the owner. */
+/** Keeps only the most recently added phone of one family. */
+export async function keepNewestPhone(familyId: string): Promise<void> {
+  beforeChange();
+  const state = await loadPush();
+  const own = state.subscriptions.filter((s) => familyOf(s) === familyId).sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+  if (own.length < 2) return;
+  const drop = new Set(own.slice(0, -1).map((s) => s.endpoint));
+  await savePush({ ...state, subscriptions: state.subscriptions.filter((s) => !drop.has(s.endpoint)) });
+}
+
 export const familyOf = (s: PushState["subscriptions"][number]) => s.familyId ?? "owner";
 
 /**
@@ -157,6 +167,7 @@ export async function remindFamilies(
   when: ReminderKind,
   label: string | null = null,
   problems?: string[],
+  perFamily?: string[],
 ): Promise<number> {
   const state = await loadPush();
   const families = new Set(state.subscriptions.map(familyOf));
@@ -174,7 +185,11 @@ export async function remindFamilies(
           : when === "holidays"
             ? holidaysFor(day, label, lang)
             : reminderFor(own, day, when, lang);
-    if (reminder) sent += await sendReminder(reminder, f.id, problems);
+    if (reminder) {
+      const n = await sendReminder(reminder, f.id, problems);
+      sent += n;
+      perFamily?.push(`${f.child} ${n}`);
+    }
     else problems?.push(`nothing to say about ${day} for ${f.child}`);
   }
   return sent;

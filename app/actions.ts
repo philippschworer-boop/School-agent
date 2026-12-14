@@ -152,3 +152,11 @@ export async function resendReminder(_prev: string | null): Promise<string | nul
     return `Failed: ${e instanceof Error ? e.message : String(e)}`;
   }
 }
+
+/** Admin only: a family subscribed on the same phone twice (Safari and the home-screen app) gets each reminder twice. Keeps its newest phone. */
+export async function keepNewestPhoneAction(form: FormData): Promise<void> {
+  await requireAdmin();
+  const { keepNewestPhone } = await import("../src/push.ts");
+  await keepNewestPhone(String(form.get("id") ?? ""));
+  redirect("/#families");
+}

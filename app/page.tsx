@@ -8,7 +8,7 @@ import { classTitle } from "../src/classname.ts";
 import { lastSeen, listDigestDates, loadEvening, loadDigest, loadPush, loadSchoolInfo, loadTicks, markSeen, type SchoolInfo } from "../src/store.ts";
 import { familyOf } from "../src/push.ts";
 import { breakOn } from "../src/schoolsite.ts";
-import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./actions.ts";
+import { keepNewestPhoneAction, logout, newInviteAction, removeFamilyAction, switchLanguage } from "./actions.ts";
 import { words } from "./i18n.ts";
 import { CopyLink } from "./CopyLink.tsx";
 import { DigestView, Fineprint } from "./DigestView.tsx";
@@ -50,9 +50,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     ? await Promise.all([lastSeen().catch(() => ({})), loadPush().catch(() => null)])
     : [{}, null];
   const evening = admin ? await loadEvening().catch(() => null) : null;
-  const remindersOn = new Set((push?.subscriptions ?? []).map(familyOf));
+  const phones = new Map<string, number>();
+  for (const sub of push?.subscriptions ?? []) phones.set(familyOf(sub), (phones.get(familyOf(sub)) ?? 0) + 1);
+  const remindersOn = new Set(phones.keys());
   const usage = (id: string, joinedAt: string) =>
-    [w.joined(pretty(joinedAt.slice(0, 10))), seen[id] ? w.lastOpened(seen[id] === today ? w.today : pretty(seen[id])) : w.notOpened, remindersOn.has(id) ? w.remindersOnShort : null]
+    [w.joined(pretty(joinedAt.slice(0, 10))), seen[id] ? w.lastOpened(seen[id] === today ? w.today : pretty(seen[id])) : w.notOpened, remindersOn.has(id) ? `${w.remindersOnShort}${(phones.get(id) ?? 0) > 1 ? ` (${phones.get(id)})` : ""}` : null]
       .filter(Boolean)
       .join(" · ");
   const host = (await headers()).get("host") ?? "schoolagentphlf.vercel.app";
@@ -119,6 +121,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
                   {f.id === OWNER ? <span className="meta"> · {w.you}</span> : null}
                   <span className="meta usage">{usage(f.id, f.joinedAt)}</span>
                 </span>
+                {(phones.get(f.id) ?? 0) > 1 && (
+                  <form action={keepNewestPhoneAction}>
+                    <input type="hidden" name="id" value={f.id} />
+                    <button className="link">{lang === "fr" ? "Garder le dernier téléphone" : "Keep newest phone only"}</button>
+                  </form>
+                )}
                 {f.id !== OWNER && (
                   <form action={removeFamilyAction}>
                     <input type="hidden" name="id" value={f.id} />

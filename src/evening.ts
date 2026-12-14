@@ -81,9 +81,10 @@ export async function resendEvening(cfg: Config, now = new Date()): Promise<stri
   const kind = eveningKind(date, record.tomorrow, noSchoolOn(info)) ?? "evening";
   const label = kind === "holidays" ? (breakOn(info, addDays(date, 1))?.label ?? null) : null;
   const problems: string[] = [];
-  const pushed = await remindFamilies(record, record.tomorrow, kind, label, problems);
+  const perFamily: string[] = [];
+  const pushed = await remindFamilies(record, record.tomorrow, kind, label, problems, perFamily);
   const state = await loadPush();
-  return `Sent ${kind} reminder for ${record.tomorrow} to ${pushed} of ${state.subscriptions.length} phone(s).${problems.length ? ` Problems: ${problems.join("; ")}` : ""}`;
+  return `Sent ${kind} reminder for ${record.tomorrow} to ${pushed} of ${state.subscriptions.length} phone(s) (${perFamily.join(", ")}).${problems.length ? ` Problems: ${problems.join("; ")}` : ""}`;
 }
 
 export function eveningKind(date: string, tomorrow: string, noSchool: (d: string) => boolean): ReminderKind | null {
