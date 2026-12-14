@@ -341,7 +341,7 @@ test("gemini backend: sends the schema and validates the reply", async () => {
     client: { models: { generateContent: async (req: any) => { seen = req; return { text: JSON.stringify(sample) } as any; } } },
   });
   assert.deepEqual(out, sample);
-  assert.equal(seen.model, gem.DEFAULT_GEMINI_MODEL);
+  assert.equal(seen.model, gem.EXTRACT_GEMINI_MODEL);
   assert.equal(seen.config.systemInstruction, "SYS");
   assert.equal(seen.config.responseMimeType, "application/json");
   assert.equal(seen.config.responseJsonSchema.$schema, undefined);
@@ -451,7 +451,7 @@ test("gemini: retries a busy model, then falls back to the next one", async () =
       models: {
         generateContent: async (req: any) => {
           calls.push(req.model);
-          if (req.model === gem.DEFAULT_GEMINI_MODEL) throw busy();
+          if (req.model === gem.EXTRACT_GEMINI_MODEL) throw busy();
           return { text: JSON.stringify(sample) } as any;
         },
       },
@@ -459,7 +459,7 @@ test("gemini: retries a busy model, then falls back to the next one", async () =
   });
   assert.deepEqual(out, sample);
   // The cheapest model gets four tries before a pricier one is used.
-  assert.deepEqual(calls, [...Array(4).fill(gem.DEFAULT_GEMINI_MODEL), gem.GEMINI_FALLBACKS[0]]);
+  assert.deepEqual(calls, [...Array(4).fill(gem.EXTRACT_GEMINI_MODEL), gem.GEMINI_FALLBACKS.find((m) => m !== gem.EXTRACT_GEMINI_MODEL)]);
   assert.equal(gem.statusOf(new Error('{"error":{"code":404}}')), 404);
 
   await assert.rejects(

@@ -20,6 +20,13 @@ export const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
  * 3 Flash Preview $0.50/$3.00, 3.5 Flash $1.50/$9.00.
  */
 export const GEMINI_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash"];
+/**
+ * Reading the emails is the one job where a slip means a missed day, so it starts
+ * one step up: 3.5 Flash-Lite ($0.30/$2.50). The cheapest model skipped days of a
+ * weekly plan. Translation and the menu stay on the cheapest.
+ * Override with GEMINI_EXTRACT_MODEL (GEMINI_MODEL still wins).
+ */
+export const EXTRACT_GEMINI_MODEL = process.env.GEMINI_EXTRACT_MODEL || "gemini-3.5-flash-lite";
 /** Waits before each retry of the first (cheapest) model; other models get one quick retry. */
 const FIRST_MODEL_WAITS = [2000, 10000, 30000];
 
@@ -42,7 +49,10 @@ export async function extractWithGemini(
   opts: GeminiOptions = {},
   messages: SchoolMessage[] = [],
 ): Promise<Extraction> {
-  return geminiJson(systemPrompt, withMedia(userPrompt, messages), extractionJsonSchema(), parseGeminiText, opts);
+  return geminiJson(systemPrompt, withMedia(userPrompt, messages), extractionJsonSchema(), parseGeminiText, {
+    ...opts,
+    model: opts.model ?? EXTRACT_GEMINI_MODEL,
+  });
 }
 
 /** The prompt, followed by each photo or scanned PDF, labelled with the message it came with. */
