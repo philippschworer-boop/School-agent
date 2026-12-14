@@ -65,10 +65,10 @@ export async function setDone(id: string, done: boolean): Promise<boolean> {
   const { family } = await requireSession();
   if (!/^[a-f0-9]{16}$/.test(id)) return false;
   try {
-    const ids = new Set(await loadTicks(family.id));
-    if (done) ids.add(id);
-    else ids.delete(id);
-    await saveTicks(family.id, [...ids]);
+    const ticks = await loadTicks(family.id);
+    if (done) ticks[id] = ticks[id] || new Date().toISOString();
+    else delete ticks[id];
+    await saveTicks(family.id, ticks);
     return true;
   } catch (e) {
     console.error("Saving a tick failed:", e);

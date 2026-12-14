@@ -133,14 +133,18 @@ export async function saveClass(state: ClassState): Promise<void> {
 }
 
 /** Ticks of one family. The owner's ticks from before families existed live under done/. */
-export async function loadTicks(familyId: string): Promise<string[]> {
-  const own = await readLatest<string[]>(`ticks/${familyId}/`);
-  if (own || familyId !== "owner") return own ?? [];
-  return (await readLatest<string[]>(DONE)) ?? [];
+/** A family's ticks: checklist item id → when it was ticked (ISO time; "" if ticked before times were kept). */
+export type Ticks = Record<string, string>;
+
+export async function loadTicks(familyId: string): Promise<Ticks> {
+  let raw = await readLatest<string[] | Ticks>(`ticks/${familyId}/`);
+  if (!raw && familyId === "owner") raw = await readLatest<string[]>(DONE);
+  if (!raw) return {};
+  return Array.isArray(raw) ? Object.fromEntries(raw.map((id) => [id, ""])) : raw;
 }
 
-export async function saveTicks(familyId: string, ids: string[]): Promise<void> {
-  await writeVersion(`ticks/${familyId}/`, JSON.stringify(ids.slice(-1000)));
+export async function saveTicks(familyId: string, ticks: Ticks): Promise<void> {
+  await writeVersion(`ticks/${familyId}/`, JSON.stringify(Object.fromEntries(Object.entries(ticks).slice(-1000))));
 }
 
 const EVENING = "evening/";

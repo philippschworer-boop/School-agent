@@ -29,6 +29,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return viewer ? { manifest: `/api/manifest?k=${encodeURIComponent(homeKey(viewer.family.id))}` } : {};
 }
 
+/** A ticked "Things to act on" item stays visible (struck through) this long, then goes away. */
+const TICKED_SHOWN_MS = 24 * 60 * 60 * 1000;
+
 export default async function Home({ searchParams }: { searchParams: Promise<Params> }) {
   const { k } = await searchParams;
   const { family, admin } = await requireSession(k);
@@ -80,7 +83,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       {record ? (
         <DigestView
           record={localize(forFamily(record, family.child), lang)}
-          done={new Set(ticks)}
+          done={new Set(Object.keys(ticks))}
+          hidden={new Set(Object.entries(ticks).filter(([, at]) => !at || Date.now() - Date.parse(at) > TICKED_SHOWN_MS).map(([id]) => id))}
           lang={lang}
           feed={`${host}/api/calendar/${homeKey(family.id)}.ics`}
           today={today}

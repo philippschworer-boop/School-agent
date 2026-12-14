@@ -109,6 +109,7 @@ export function DigestView({
   feed,
   school,
   today,
+  hidden,
 }: {
   record: DigestRecord;
   done: Set<string>;
@@ -117,6 +118,8 @@ export function DigestView({
   school?: SchoolDays;
   /** The family's local date, so a digest read on the day itself says Today. */
   today?: string;
+  /** Ticked a while ago: left out of "Things to act on". */
+  hidden?: Set<string>;
 }) {
   const w = words(lang);
   const loc = locale(lang);
@@ -235,7 +238,7 @@ export function DigestView({
   ]
     .filter((l) => !seen.has(l.link) && seen.add(l.link))
     .map((l) => ({ ...l, id: checkId(null, null, l.link) }));
-  const actions = [...prepActions, ...linkOnly].sort((a, b) =>
+  const actions = [...prepActions, ...linkOnly].filter((a) => !hidden?.has(a.id)).sort((a, b) =>
     (a.date ?? "9999").localeCompare(b.date ?? "9999"),
   );
   const plan = record.calendarPlan
