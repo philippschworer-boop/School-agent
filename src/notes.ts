@@ -84,3 +84,8 @@ export function withoutRepeats<X extends { calendar: CalendarProposal[]; prep: P
     }),
   };
 }
+
+/** "Monika away (morning)": a teacher or assistant away, shown as a quiet line. */
+export function isStaffNote(c: { kind: string; topic: string }): boolean {
+  return c.kind === "other" && /\b(away|absent|absente|replaced|remplacée?)\b/i.test(c.topic);
+}

@@ -7,7 +7,7 @@ import { CalendarButton } from "./CalendarButton.tsx";
 import { Hint } from "./Hint.tsx";
 import { englishOf } from "../src/translate.ts";
 import { iconFor } from "../src/icons.ts";
-import { sentence, usefulNotes, withoutRepeats } from "../src/notes.ts";
+import { isStaffNote, sentence, usefulNotes, withoutRepeats } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 import { locale, words, type Lang } from "./i18n.ts";
 
@@ -140,7 +140,10 @@ export function DigestView({
         .filter(Boolean),
     ).size > 1;
   const tomorrowItems = x.prep.filter((p) => p.due_date === record.tomorrow);
-  const tomorrowEvents = x.calendar.filter((c) => c.date === record.tomorrow);
+  // A teacher away is worth knowing but isn't an event: a quiet line, never a card, never a time.
+  const tomorrowAll = x.calendar.filter((c) => c.date === record.tomorrow);
+  const tomorrowEvents = tomorrowAll.filter((c) => !isStaffNote(c));
+  const tomorrowStaff = tomorrowAll.filter(isStaffNote);
   // One entry per day: what happens that day first, then what to bring or do for it.
   type Line = {
     child: string | null;
@@ -149,6 +152,7 @@ export function DigestView({
     link: string | null;
     icon: string;
     todo: boolean;
+    staff?: boolean;
     event?: (typeof x.calendar)[number];
     quote: string;
     source: string;
@@ -158,7 +162,8 @@ export function DigestView({
     days.set(date, [...(days.get(date) ?? []), line]);
   for (const c of x.calendar) {
     if (!c.date || c.date <= record.tomorrow || c.date > horizon) continue;
-    const time = c.all_day
+    const staff = isStaffNote(c);
+    const time = c.all_day || staff
       ? ""
       : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`;
     add(c.date, {
@@ -166,8 +171,9 @@ export function DigestView({
       text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`,
       detail: usefulNotes(c.topic, c.notes, c.location),
       link: c.link ?? null,
-      icon: iconFor(c.kind, c.topic),
+      icon: staff ? "👩‍🏫" : iconFor(c.kind, c.topic),
       todo: false,
+      staff,
       event: c,
       quote: c.quote,
       source: c.source,
@@ -257,7 +263,7 @@ export function DigestView({
       </div>
       <ul>
         {lines.map((r, i) => (
-          <li key={i} className={r.todo ? "todo" : undefined}>
+          <li key={i} className={r.todo ? "todo" : r.staff ? "staff" : undefined}>
             <span className="icon sm" aria-hidden>
               {r.icon}
             </span>
@@ -298,6 +304,12 @@ export function DigestView({
         {school?.holiday ? (
           <p className="holiday">🎉 {school.holiday}</p>
         ) : null}
+
+        {tomorrowStaff.length > 0 && (
+          <p className="staff-note">
+            👩‍🏫 {tomorrowStaff.map((c) => c.topic).join(" · ")}
+          </p>
+        )}
 
         {tomorrowEvents.length === 0 && tomorrowItems.length === 0 && (
           <p className="calm">{w.normalDay}</p>
