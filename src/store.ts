@@ -205,6 +205,13 @@ const EVENING = "evening/";
 export interface EveningState {
   date: string;
   at: string;
+  /** false when the run failed; the retry crons then try again. Missing on older saves, which were all successes. */
+  done?: boolean;
+  /** Phones the reminder reached, and which reminder it was (null: a quiet evening). */
+  pushed?: number;
+  kind?: string | null;
+  messages?: number;
+  error?: string;
 }
 
 export async function loadEvening(): Promise<EveningState | null> {

@@ -5,7 +5,7 @@ import { addDays, isIsoDate, localDate, pretty } from "../src/dates.ts";
 import { forFamily, getClass, OWNER } from "../src/families.ts";
 import { localize } from "../src/translate.ts";
 import { classTitle } from "../src/classname.ts";
-import { lastSeen, listDigestDates, loadDigest, loadPush, loadSchoolInfo, loadTicks, markSeen, type SchoolInfo } from "../src/store.ts";
+import { lastSeen, listDigestDates, loadEvening, loadDigest, loadPush, loadSchoolInfo, loadTicks, markSeen, type SchoolInfo } from "../src/store.ts";
 import { familyOf } from "../src/push.ts";
 import { breakOn } from "../src/schoolsite.ts";
 import { logout, newInviteAction, removeFamilyAction, switchLanguage } from "./actions.ts";
@@ -49,6 +49,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   const [seen, push]: [Record<string, string>, Awaited<ReturnType<typeof loadPush>> | null] = admin
     ? await Promise.all([lastSeen().catch(() => ({})), loadPush().catch(() => null)])
     : [{}, null];
+  const evening = admin ? await loadEvening().catch(() => null) : null;
   const remindersOn = new Set((push?.subscriptions ?? []).map(familyOf));
   const usage = (id: string, joinedAt: string) =>
     [w.joined(pretty(joinedAt.slice(0, 10))), seen[id] ? w.lastOpened(seen[id] === today ? w.today : pretty(seen[id])) : w.notOpened, remindersOn.has(id) ? w.remindersOnShort : null]
@@ -137,6 +138,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         <summary>{admin ? w.updateOrEarlier : w.earlierDay}</summary>
         {record ? <Fineprint record={record} lang={lang} /> : null}
         <p className="meta">{w.updatedDaily}</p>
+        {evening ? (
+          <p className="meta">
+            {lang === "fr" ? "Dernière mise à jour du soir" : "Last evening update"}:{" "}
+            {new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {
+              timeZone: cfg.family.timeZone,
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            }).format(new Date(evening.at))}
+            {" · "}
+            {evening.done === false
+              ? `${lang === "fr" ? "échec" : "failed"}: ${evening.error ?? ""}`
+              : evening.pushed === undefined
+                ? "ok"
+                : evening.kind
+                  ? `${evening.pushed} ${lang === "fr" ? "téléphone(s) prévenu(s)" : evening.pushed === 1 ? "phone notified" : "phones notified"}`
+                  : lang === "fr"
+                    ? "pas de rappel ce soir"
+                    : "no reminder tonight"}
+            {evening.done !== false && evening.error ? ` · push: ${evening.error}` : ""}
+          </p>
+        ) : null}
         <div>
           {dates.length > 0 && (
             <nav className="days" aria-label="Earlier digests">

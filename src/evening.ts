@@ -24,7 +24,22 @@ export async function eveningUpdate(
   opts: { onlyIfMissing?: boolean; now?: Date; wait?: (ms: number) => Promise<void> } = {},
 ): Promise<EveningResult> {
   const date = localDate(opts.now ?? new Date(), cfg.family.timeZone);
-  if (opts.onlyIfMissing && (await loadEvening())?.date === date) return { date, skipped: "already done" };
+  const last = await loadEvening();
+  if (opts.onlyIfMissing && last?.date === date && last.done !== false) return { date, skipped: "already done" };
+  try {
+    const result = await eveningRun(cfg, date, opts.wait);
+    console.log("Evening update:", JSON.stringify(result));
+    return result;
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    console.error("Evening update failed:", error);
+    await saveEvening({ date, at: new Date().toISOString(), done: false, error: error.slice(0, 300) }).catch(() => undefined);
+    throw e;
+  }
+}
+
+async function eveningRun(cfg: Config, date: string, waitFn?: (ms: number) => Promise<void>): Promise<EveningResult> {
+  const opts = { wait: waitFn };
   const wait = opts.wait ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   // Three days back covers a weekend; emails already read are skipped.
   // If every model is busy, wait a minute and try once more before giving up to the next retry.
@@ -38,8 +53,15 @@ export async function eveningUpdate(
   const info = await loadSchoolInfo().catch(() => ({}));
   const kind = eveningKind(date, record.tomorrow, noSchoolOn(info));
   const label = kind === "holidays" ? (breakOn(info, addDays(date, 1))?.label ?? null) : null;
-  const pushed = kind ? await remindFamilies(record, record.tomorrow, kind, label).catch((e) => (console.error("Push failed:", e), 0)) : 0;
-  await saveEvening({ date, at: new Date().toISOString() });
+  let pushError: string | undefined;
+  const pushed = kind
+    ? await remindFamilies(record, record.tomorrow, kind, label).catch((e) => {
+        pushError = e instanceof Error ? e.message : String(e);
+        console.error("Push failed:", e);
+        return 0;
+      })
+    : 0;
+  await saveEvening({ date, at: new Date().toISOString(), done: true, pushed, kind, messages: record.messages.length, error: pushError });
   return { date, messages: record.messages.length, emailed: Boolean(cfg.smtp), pushed };
 }
 
