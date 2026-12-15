@@ -14,6 +14,11 @@ import { listDigestDates, loadDigest, loadEvening, loadPush, loadSchoolInfo, sav
 export interface EveningResult {
   date: string;
   skipped?: string;
+  tomorrow?: string;
+  kind?: string | null;
+  /** Families that had something to be reminded of. */
+  reminders?: number;
+  phones?: number;
   messages?: number;
   emailed?: boolean;
   pushed?: number;
@@ -73,7 +78,7 @@ async function eveningRun(cfg: Config, date: string, waitFn?: (ms: number) => Pr
   const reason = alertReason({ kind: attempted.length || problems.length ? kind : null, pushed, phones, problems });
   if (reason) await sendAlert(cfg, "tonight's reminder didn't go out", reason);
   await saveEvening({ date, at: new Date().toISOString(), done: true, pushed, kind, messages: record.messages.length, error: pushError });
-  return { date, messages: record.messages.length, emailed: Boolean(cfg.smtp), pushed };
+  return { date, tomorrow: record.tomorrow, kind, reminders: attempted.length, messages: record.messages.length, emailed: Boolean(cfg.smtp), pushed, phones } as EveningResult;
 }
 
 /**
