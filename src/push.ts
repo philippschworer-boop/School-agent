@@ -9,8 +9,8 @@ import { iconFor } from "./icons.ts";
 import { forFamily, getClass } from "./families.ts";
 import { localize, type Lang } from "./translate.ts";
 import type { DigestRecord } from "./pipeline.ts";
-import { sentence, usefulNotes, withoutRepeats } from "./notes.ts";
-import { loadPush, savePush, type PushState } from "./store.ts";
+import { isStaffNote, sentence, usefulNotes, withoutRepeats } from "./notes.ts";
+import { beforeChange, loadPush, savePush, type PushState } from "./store.ts";
 
 export interface Reminder {
   title: string;
@@ -27,6 +27,7 @@ export async function vapidKeys(): Promise<{ publicKey: string; privateKey: stri
 }
 
 export async function addSubscription(sub: PushState["subscriptions"][number]): Promise<void> {
+  beforeChange();
   await vapidKeys();
   const state = await loadPush();
   const others = state.subscriptions.filter((s) => s.endpoint !== sub.endpoint);
@@ -34,22 +35,33 @@ export async function addSubscription(sub: PushState["subscriptions"][number]): 
 }
 
 export async function removeSubscription(endpoint: string): Promise<void> {
+  beforeChange();
   const state = await loadPush();
   await savePush({ ...state, subscriptions: state.subscriptions.filter((s) => s.endpoint !== endpoint) });
 }
 
 /** Phones subscribed before families existed belong to the owner. */
+/** Keeps only the most recently added phone of one family. */
+export async function keepNewestPhone(familyId: string): Promise<void> {
+  beforeChange();
+  const state = await loadPush();
+  const own = state.subscriptions.filter((s) => familyOf(s) === familyId).sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+  if (own.length < 2) return;
+  const drop = new Set(own.slice(0, -1).map((s) => s.endpoint));
+  await savePush({ ...state, subscriptions: state.subscriptions.filter((s) => !drop.has(s.endpoint)) });
+}
+
 export const familyOf = (s: PushState["subscriptions"][number]) => s.familyId ?? "owner";
 
 /**
  * Sends to one family's phones, or to every phone when no family is given.
  * Drops phones that have unsubscribed. Returns how many got it.
  */
-export async function sendReminder(reminder: Reminder, familyId?: string): Promise<number> {
+export async function sendReminder(reminder: Reminder, familyId?: string, problems?: string[]): Promise<number> {
   const state = await loadPush();
   const targets = state.subscriptions.filter((s) => !familyId || familyOf(s) === familyId);
   if (!state.vapid || targets.length === 0) return 0;
-  const options = { vapidDetails: { subject: "https://schoolagentphlf.vercel.app", ...state.vapid }, TTL: 6 * 3600 };
+  const options = { vapidDetails: { subject: "https://schoolagentphlf.vercel.app", ...state.vapid }, TTL: 6 * 3600, urgency: "high" as const };
   const gone: string[] = [];
   let sent = 0;
   await Promise.all(
@@ -59,8 +71,10 @@ export async function sendReminder(reminder: Reminder, familyId?: string): Promi
         sent++;
       } catch (e) {
         const status = (e as { statusCode?: number }).statusCode;
+        const body = (e as { body?: unknown }).body;
+        problems?.push(`${status ?? "error"}${body ? ` ${String(body).slice(0, 120)}` : e instanceof Error ? ` ${e.message}` : ""}`);
         if (status === 404 || status === 410) gone.push(s.endpoint);
-        else console.error("Push failed:", status ?? e);
+        else console.error("Push failed:", status ?? e, body ?? "");
       }
     }),
   );
@@ -76,7 +90,7 @@ export async function sendReminder(reminder: Reminder, familyId?: string): Promi
 export function reminderFor(record: DigestRecord, day: string, when: "evening" | "morning", lang: Lang = "en"): Reminder | null {
   const fr = lang === "fr";
   const x = withoutRepeats(record.extraction);
-  const events = x.calendar.filter((c) => c.date === day);
+  const events = x.calendar.filter((c) => c.date === day && !isStaffNote(c));
   const items = x.prep.filter((p) => p.due_date === day);
   if (events.length === 0 && items.length === 0) return null;
 
@@ -147,7 +161,14 @@ export function holidaysFor(backOn: string, label: string | null, lang: Lang = "
 export type ReminderKind = "evening" | "morning" | "week" | "back" | "holidays";
 
 /** Sends each family its own reminder about a day: class-wide items plus their own child's. */
-export async function remindFamilies(record: DigestRecord, day: string, when: ReminderKind, label: string | null = null): Promise<number> {
+export async function remindFamilies(
+  record: DigestRecord,
+  day: string,
+  when: ReminderKind,
+  label: string | null = null,
+  problems?: string[],
+  perFamily?: string[],
+): Promise<number> {
   const state = await loadPush();
   const families = new Set(state.subscriptions.map(familyOf));
   if (families.size === 0) return 0;
@@ -164,7 +185,12 @@ export async function remindFamilies(record: DigestRecord, day: string, when: Re
           : when === "holidays"
             ? holidaysFor(day, label, lang)
             : reminderFor(own, day, when, lang);
-    if (reminder) sent += await sendReminder(reminder, f.id);
+    if (reminder) {
+      const n = await sendReminder(reminder, f.id, problems);
+      sent += n;
+      perFamily?.push(`${f.child} ${n}`);
+    }
+    // Nothing special that day: no reminder, on purpose.
   }
   return sent;
 }

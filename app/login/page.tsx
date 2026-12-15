@@ -7,7 +7,7 @@ export default function LoginPage() {
   const [error, action, pending] = useActionState(login, null);
   return (
     <div className="login">
-      <h1>School digest</h1>
+      <h1>LFPH Digest</h1>
       <form action={action}>
         <input type="password" name="password" placeholder="Password" autoComplete="current-password" required autoFocus />
         <button disabled={pending}>{pending ? "Checking…" : "Open"}</button>

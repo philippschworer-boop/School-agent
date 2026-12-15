@@ -4,9 +4,10 @@ import type { DigestRecord } from "../src/pipeline.ts";
 import type { PrepItem } from "../src/schema.ts";
 import { checkId } from "../src/checks.ts";
 import { CalendarButton } from "./CalendarButton.tsx";
+import { Hint } from "./Hint.tsx";
 import { englishOf } from "../src/translate.ts";
 import { iconFor } from "../src/icons.ts";
-import { sentence, usefulNotes, withoutRepeats } from "../src/notes.ts";
+import { isStaffNote, sentence, usefulNotes, withoutRepeats } from "../src/notes.ts";
 import { CheckBox } from "./CheckBox.tsx";
 import { locale, words, type Lang } from "./i18n.ts";
 
@@ -107,12 +108,18 @@ export function DigestView({
   lang = "en",
   feed,
   school,
+  today,
+  hidden,
 }: {
   record: DigestRecord;
   done: Set<string>;
   lang?: Lang;
   feed?: string;
   school?: SchoolDays;
+  /** The family's local date, so a digest read on the day itself says Today. */
+  today?: string;
+  /** Ticked a while ago: left out of "Things to act on". */
+  hidden?: Set<string>;
 }) {
   const w = words(lang);
   const loc = locale(lang);
@@ -133,7 +140,10 @@ export function DigestView({
         .filter(Boolean),
     ).size > 1;
   const tomorrowItems = x.prep.filter((p) => p.due_date === record.tomorrow);
-  const tomorrowEvents = x.calendar.filter((c) => c.date === record.tomorrow);
+  // A teacher away is worth knowing but isn't an event: a quiet line, never a card, never a time.
+  const tomorrowAll = x.calendar.filter((c) => c.date === record.tomorrow);
+  const tomorrowEvents = tomorrowAll.filter((c) => !isStaffNote(c));
+  const tomorrowStaff = tomorrowAll.filter(isStaffNote);
   // One entry per day: what happens that day first, then what to bring or do for it.
   type Line = {
     child: string | null;
@@ -142,6 +152,7 @@ export function DigestView({
     link: string | null;
     icon: string;
     todo: boolean;
+    staff?: boolean;
     event?: (typeof x.calendar)[number];
     quote: string;
     source: string;
@@ -151,7 +162,8 @@ export function DigestView({
     days.set(date, [...(days.get(date) ?? []), line]);
   for (const c of x.calendar) {
     if (!c.date || c.date <= record.tomorrow || c.date > horizon) continue;
-    const time = c.all_day
+    const staff = isStaffNote(c);
+    const time = c.all_day || staff
       ? ""
       : ` · ${c.start_time}${c.end_time ? `–${c.end_time}` : ""}`;
     add(c.date, {
@@ -159,8 +171,9 @@ export function DigestView({
       text: `${c.topic}${time}${c.location ? ` · ${c.location}` : ""}`,
       detail: usefulNotes(c.topic, c.notes, c.location),
       link: c.link ?? null,
-      icon: iconFor(c.kind, c.topic),
+      icon: staff ? "👩‍🏫" : iconFor(c.kind, c.topic),
       todo: false,
+      staff,
       event: c,
       quote: c.quote,
       source: c.source,
@@ -231,7 +244,7 @@ export function DigestView({
   ]
     .filter((l) => !seen.has(l.link) && seen.add(l.link))
     .map((l) => ({ ...l, id: checkId(null, null, l.link) }));
-  const actions = [...prepActions, ...linkOnly].sort((a, b) =>
+  const actions = [...prepActions, ...linkOnly].filter((a) => !hidden?.has(a.id)).sort((a, b) =>
     (a.date ?? "9999").localeCompare(b.date ?? "9999"),
   );
   const plan = record.calendarPlan
@@ -242,24 +255,54 @@ export function DigestView({
   const who = (child: string | null) =>
     showChild && child ? <span className="who">{child}</span> : null;
 
+  const renderDay = ([date, lines]: [string, Line[]]) => (
+    <li key={date}>
+      <div className="datebox" aria-label={shortDate(date, loc)}>
+        <span className="dow">{weekdayShort(date, loc)}</span>
+        <span className="dnum">{dayNum(date)}</span>
+      </div>
+      <ul>
+        {lines.map((r, i) => (
+          <li key={i} className={r.todo ? "todo" : r.staff ? "staff" : undefined}>
+            <span className="icon sm" aria-hidden>
+              {r.icon}
+            </span>
+            <span>
+              {who(r.child)}
+              {r.text}
+              {r.detail ? <span className="meta"> · {r.detail}</span> : null}
+              <span className="item-actions">
+                <OpenLink href={r.link} label={w.open} />
+                <Source
+                  quote={r.quote}
+                  title={sourceTitle.get(r.source)}
+                  label={w.source}
+                />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+
   return (
     <>
       <section className="hero">
         <p className="eyebrow">
-          {record.tomorrow === addDays(record.digestDate, 1)
-            ? w.tomorrow
-            : school?.holiday
-              ? w.backToSchool
-              : w.nextSchoolDay}
+          {today && record.tomorrow === today
+            ? w.todayTitle
+            : today && record.tomorrow < today
+              ? w.pastDay
+              : record.tomorrow === addDays(record.digestDate, 1)
+                ? w.tomorrow
+                : school?.holiday
+                  ? w.backToSchool
+                  : w.nextSchoolDay}
         </p>
         <h2 className="hero-date">{longDate(record.tomorrow, loc)}</h2>
         {school?.holiday ? (
           <p className="holiday">🎉 {school.holiday}</p>
-        ) : null}
-        {school?.lunch[record.tomorrow] ? (
-          <p className="lunch">
-            🍽️ <span>{school.lunch[record.tomorrow]}</span>
-          </p>
         ) : null}
 
         {tomorrowEvents.length === 0 && tomorrowItems.length === 0 && (
@@ -286,18 +329,20 @@ export function DigestView({
                     <div className="event-title">
                       {who(c.child)}
                       {c.topic}
-                    </div>
-                    {meta.length > 0 && (
-                      <div className="meta">{meta.join(" · ")}</div>
-                    )}
-                    <div className="item-actions">
-                      <OpenLink href={c.link} label={w.open} />
                       <Source
                         quote={c.quote}
                         title={sourceTitle.get(c.source)}
                         label={w.source}
                       />
                     </div>
+                    {meta.length > 0 && (
+                      <div className="meta">{meta.join(" · ")}</div>
+                    )}
+                    {c.link ? (
+                      <div className="item-actions">
+                        <OpenLink href={c.link} label={w.open} />
+                      </div>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -342,6 +387,21 @@ export function DigestView({
             ))}
           </>
         )}
+
+        {tomorrowStaff.length > 0 || school?.lunch[record.tomorrow] ? (
+          <div className="hero-foot">
+            {tomorrowStaff.map((c, i) => (
+              <p key={i} className="staff-note">
+                👩‍🏫 <span>{c.topic}</span>
+              </p>
+            ))}
+            {school?.lunch[record.tomorrow] ? (
+              <p className="lunch">
+                🍽️ {w.lunch}: <span>{school.lunch[record.tomorrow]}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       {x.needs_confirmation.length > 0 && (
@@ -373,7 +433,7 @@ export function DigestView({
               <span className="count done">{w.allDone}</span>
             )}
           </h2>
-          <p className="hint">{w.actOnHint}</p>
+          <Hint id="act-on" text={w.actOnHint} />
           <ul className="checklist">
             {actions.map((t) => (
               <li key={t.id}>
@@ -407,41 +467,27 @@ export function DigestView({
               <CalendarButton feed={feed} label={w.addToCalendar} />
             ) : null}
           </div>
-          <p className="hint">{w.comingUpHint}</p>
+          <Hint id="coming-up" text={w.comingUpHint} />
           <ol className="timeline">
-            {coming.map(([date, lines]) => (
-              <li key={date}>
-                <div className="datebox" aria-label={shortDate(date, loc)}>
-                  <span className="dow">{weekdayShort(date, loc)}</span>
-                  <span className="dnum">{dayNum(date)}</span>
-                </div>
-                <ul>
-                  {lines.map((r, i) => (
-                    <li key={i} className={r.todo ? "todo" : undefined}>
-                      <span className="icon sm" aria-hidden>
-                        {r.icon}
-                      </span>
-                      <span>
-                        {who(r.child)}
-                        {r.text}
-                        {r.detail ? (
-                          <span className="meta"> · {r.detail}</span>
-                        ) : null}
-                        <span className="item-actions">
-                          <OpenLink href={r.link} label={w.open} />
-                          <Source
-                            quote={r.quote}
-                            title={sourceTitle.get(r.source)}
-                            label={w.source}
-                          />
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+            {coming
+              .filter(([d]) => d <= addDays(record.tomorrow, 7))
+              .map(renderDay)}
           </ol>
+          {coming.some(([d]) => d > addDays(record.tomorrow, 7)) && (
+            <details className="more">
+              <summary>
+                {w.later(
+                  coming.filter(([d]) => d > addDays(record.tomorrow, 7))
+                    .length,
+                )}
+              </summary>
+              <ol className="timeline">
+                {coming
+                  .filter(([d]) => d > addDays(record.tomorrow, 7))
+                  .map(renderDay)}
+              </ol>
+            </details>
+          )}
         </section>
       )}
 
@@ -479,33 +525,49 @@ export function DigestView({
           </ul>
         </section>
       )}
-
-      <details className="fineprint">
-        <summary>
-          {w.readEmails(
-            record.messages.length,
-            new Date(record.createdAt).toLocaleString(loc, {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "Europe/Copenhagen",
-            }),
-          )}
-        </summary>
-        <ul>
-          {record.messages.map((m) => (
-            <li key={m.id}>
-              {m.kind === "classdojo" ? "ClassDojo · " : ""}
-              {m.subject || m.from}
-            </li>
-          ))}
-          {record.notes.map((n, i) => (
-            <li key={`n${i}`}>{n}</li>
-          ))}
-          {plan.map((l, i) => (
-            <li key={`p${i}`}>{l}</li>
-          ))}
-        </ul>
-      </details>
     </>
+  );
+}
+
+/** What was read and when: for the panel at the bottom of the page. */
+export function Fineprint({
+  record,
+  lang = "en",
+}: {
+  record: DigestRecord;
+  lang?: Lang;
+}) {
+  const w = words(lang);
+  const loc = locale(lang);
+  const plan = record.calendarPlan
+    .map(planLabel)
+    .filter((l): l is string => l !== null);
+  return (
+    <details className="fineprint">
+      <summary>
+        {w.readEmails(
+          record.messages.length,
+          new Date(record.createdAt).toLocaleString(loc, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: "Europe/Copenhagen",
+          }),
+        )}
+      </summary>
+      <ul>
+        {record.messages.map((m) => (
+          <li key={m.id}>
+            {m.kind === "classdojo" ? "ClassDojo · " : ""}
+            {m.subject || m.from}
+          </li>
+        ))}
+        {record.notes.map((n, i) => (
+          <li key={`n${i}`}>{n}</li>
+        ))}
+        {plan.map((l, i) => (
+          <li key={`p${i}`}>{l}</li>
+        ))}
+      </ul>
+    </details>
   );
 }

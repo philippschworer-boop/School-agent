@@ -8,7 +8,7 @@ export function CopyLink({ url, lang }: { url: string; lang: Lang }) {
   const [copied, setCopied] = useState(false);
   async function share() {
     if (navigator.share) {
-      await navigator.share({ title: "School", text: w.shareText, url }).catch(() => undefined);
+      await navigator.share({ title: "LFPH Digest", text: w.shareText, url }).catch(() => undefined);
       return;
     }
     await navigator.clipboard.writeText(url);

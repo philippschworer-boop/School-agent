@@ -1,5 +1,6 @@
 "use server";
 
+import { forgetFamily } from "../src/store.ts";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { appPassword, checkPassword, readSession, SESSION_COOKIE, SESSION_MAX_AGE } from "../src/auth.ts";
@@ -8,7 +9,7 @@ import { isIsoDate, localDate } from "../src/dates.ts";
 import { getClass, joinClass, newInviteCode, removeFamily, setFamilyLang } from "../src/families.ts";
 import { addSubscription, removeSubscription, sendReminder, vapidKeys } from "../src/push.ts";
 import { runAndSave } from "../src/service.ts";
-import { loadTicks, saveTicks } from "../src/store.ts";
+import { beforeChange, loadTicks, saveTicks } from "../src/store.ts";
 import { homeKey, ownerChild, requireAdmin, requireSession, startSession } from "./session.ts";
 
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
@@ -64,10 +65,11 @@ export async function setDone(id: string, done: boolean): Promise<boolean> {
   const { family } = await requireSession();
   if (!/^[a-f0-9]{16}$/.test(id)) return false;
   try {
-    const ids = new Set(await loadTicks(family.id));
-    if (done) ids.add(id);
-    else ids.delete(id);
-    await saveTicks(family.id, [...ids]);
+    beforeChange();
+    const ticks = await loadTicks(family.id);
+    if (done) ticks[id] = ticks[id] || new Date().toISOString();
+    else delete ticks[id];
+    await saveTicks(family.id, ticks);
     return true;
   } catch (e) {
     console.error("Saving a tick failed:", e);
@@ -105,15 +107,17 @@ export async function testPush(): Promise<number> {
   const fr = family.lang === "fr";
   return sendReminder(
     fr
-      ? { title: "Les rappels sont activés", body: "Vous recevrez le programme de demain à 18 h et un rappel à 7 h les jours où il se passe quelque chose." }
-      : { title: "School reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge at 7 AM on days with something special." },
+      ? { title: "Les rappels sont activés", body: "Vous recevrez le programme de demain à 18 h et un rappel avant 7 h les jours où il se passe quelque chose." }
+      : { title: "LFPH Digest reminders are on", body: "You'll get tomorrow's plan at 6 PM and a nudge before 7 AM on days with something special." },
     family.id,
   );
 }
 
 export async function removeFamilyAction(form: FormData): Promise<void> {
   await requireAdmin();
-  await removeFamily(ownerChild(), String(form.get("id") ?? ""));
+  const id = String(form.get("id") ?? "");
+  await removeFamily(ownerChild(), id);
+  await forgetFamily(id).catch(() => undefined);
   redirect("/#families");
 }
 
@@ -136,4 +140,23 @@ export async function adoptSession(key: string): Promise<void> {
   const state = await getClass(ownerChild());
   if (!state.families.some((f) => f.id === data.f)) return;
   await startSession({ f: data.f, a: false });
+}
+
+/** Admin only: send the reminder for the latest plan again, and say what happened. */
+export async function resendReminder(_prev: string | null): Promise<string | null> {
+  await requireAdmin();
+  const { resendEvening } = await import("../src/evening.ts");
+  try {
+    return await resendEvening(loadConfig());
+  } catch (e) {
+    return `Failed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+/** Admin only: a family subscribed on the same phone twice (Safari and the home-screen app) gets each reminder twice. Keeps its newest phone. */
+export async function keepNewestPhoneAction(form: FormData): Promise<void> {
+  await requireAdmin();
+  const { keepNewestPhone } = await import("../src/push.ts");
+  await keepNewestPhone(String(form.get("id") ?? ""));
+  redirect("/#families");
 }

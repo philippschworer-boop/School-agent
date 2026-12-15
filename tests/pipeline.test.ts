@@ -458,7 +458,8 @@ test("gemini: retries a busy model, then falls back to the next one", async () =
     },
   });
   assert.deepEqual(out, sample);
-  assert.deepEqual(calls, [gem.DEFAULT_GEMINI_MODEL, gem.DEFAULT_GEMINI_MODEL, gem.GEMINI_FALLBACKS[0]]);
+  // The cheapest model gets four tries before a pricier one is used.
+  assert.deepEqual(calls, [...Array(4).fill(gem.DEFAULT_GEMINI_MODEL), gem.GEMINI_FALLBACKS.find((m) => m !== gem.DEFAULT_GEMINI_MODEL)]);
   assert.equal(gem.statusOf(new Error('{"error":{"code":404}}')), 404);
 
   await assert.rejects(
@@ -738,4 +739,24 @@ test("holidays: next school day skips them, and the evening reminder fits the da
   assert.equal(eveningKind("2026-12-08", "2026-12-09", off), "evening");
   assert.equal(eveningKind("2026-12-11", "2026-12-14", off), null); // Friday: Sunday covers Monday
   assert.equal(eveningKind("2026-12-13", "2026-12-14", off), "week");
+});
+
+test("the same task worded twice, one dated and one not, shows once with its date", async () => {
+  const { mergeTasks, withoutRepeats } = await import("../src/notes.ts");
+  const dated = { what: "Sign up to bring snacks for the Christmas breakfast in the shared doc", due_date: "2026-12-17", child: null, link: "https://docs.google.com/x/edit?usp=sharing" };
+  const undated = { what: "Sign up via the link to bring things to nibble and share for the Christmas breakfast", due_date: null, child: null, link: "https://docs.google.com/x/edit" };
+  const out = mergeTasks([undated, dated] as any);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].due_date, "2026-12-17");
+  assert.equal(withoutRepeats({ calendar: [], prep: [undated, dated] } as any).prep.length, 1);
+  // Different days stay apart.
+  assert.equal(mergeTasks([dated, { ...dated, due_date: "2026-12-18" }] as any).length, 2);
+});
+
+test("evening alert: only when a reminder was due and reached no phone", async () => {
+  const { alertReason } = await import("../src/alert.ts");
+  assert.equal(alertReason({ kind: "evening", pushed: 3, phones: 3, problems: [] }), null);
+  assert.equal(alertReason({ kind: null, pushed: 0, phones: 3, problems: [] }), null); // quiet evening
+  assert.equal(alertReason({ kind: "evening", pushed: 0, phones: 0, problems: [] }), null); // nobody subscribed
+  assert.match(alertReason({ kind: "evening", pushed: 0, phones: 2, problems: ["403 BadJwtToken"] }) ?? "", /none of the 2.*403/);
 });

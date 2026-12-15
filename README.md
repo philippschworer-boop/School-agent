@@ -102,9 +102,10 @@ The model, one of three ways:
   messages in the prompt, and the same JSON schema. Nothing else to configure.
 - **The API.** Set `ANTHROPIC_API_KEY` in `.env` (or run `ant auth login`), and
   it calls Claude Opus 5.5 directly. Billed per use on the Claude Console.
-- **Gemini (free tier).** Set `GEMINI_API_KEY` from
+- **Gemini (paid tier).** Set `GEMINI_API_KEY` from
   [Google AI Studio](https://aistudio.google.com/apikey). It wins over the others
-  when set, and uses `gemini-3.5-flash-lite` unless `GEMINI_MODEL` says otherwise.
+  when set, and uses `gemini-3.5-flash-lite` unless `GEMINI_MODEL` says otherwise. It retries that model
+  for about 40 seconds before falling back to others (3.1 Flash-Lite, 3 Flash Preview, 3.5 Flash). Billing must be on: EU terms require the paid tier for an app other people use.
   Force a choice with `LLM_BACKEND=api|claude-code|gemini`.
 
 For Gmail, turn on IMAP, create an App Password, and ideally add a filter that
@@ -186,7 +187,7 @@ children) and a stubbed model, so they need no key and no network.
 ## Phone reminders
 
 The app can be added to a phone's home screen and send reminders through Web
-Push: tomorrow's plan at 6 PM (after the evening run) and a nudge at 7 AM, only
+Push: tomorrow's plan at 6 PM (after the evening run) and a nudge before 7 AM, only
 on days with something special. Turn them on in the app under "Reminders on
 this phone". On iPhone, add the page to the home screen from Safari first
 (Share, Add to Home Screen) and turn reminders on from there. The push keys are

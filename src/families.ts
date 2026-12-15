@@ -4,7 +4,7 @@
 
 import { randomBytes } from "node:crypto";
 import type { DigestRecord } from "./pipeline.ts";
-import { loadClass, saveClass, type ClassState, type Family } from "./store.ts";
+import { beforeChange, loadClass, saveClass, type ClassState, type Family } from "./store.ts";
 
 export const OWNER = "owner";
 
@@ -35,6 +35,7 @@ export async function getClass(ownerChild: string): Promise<ClassState> {
 export async function joinClass(ownerChild: string, code: string, child: string, lang: "en" | "fr" = "en"): Promise<Family | null> {
   const name = child.trim().slice(0, 40);
   if (!name) return null;
+  beforeChange();
   const state = await getClass(ownerChild);
   if (code !== state.inviteCode) return null;
   const existing = state.families.find((f) => sameChild(f.child, name));
@@ -45,17 +46,20 @@ export async function joinClass(ownerChild: string, code: string, child: string,
 }
 
 export async function setFamilyLang(ownerChild: string, id: string, lang: "en" | "fr"): Promise<void> {
+  beforeChange();
   const state = await getClass(ownerChild);
   await saveClass({ ...state, families: state.families.map((f) => (f.id === id ? { ...f, lang } : f)) });
 }
 
 export async function removeFamily(ownerChild: string, id: string): Promise<void> {
   if (id === OWNER) return;
+  beforeChange();
   const state = await getClass(ownerChild);
   await saveClass({ ...state, families: state.families.filter((f) => f.id !== id) });
 }
 
 export async function newInviteCode(ownerChild: string): Promise<string> {
+  beforeChange();
   const state = await getClass(ownerChild);
   const inviteCode = newCode();
   await saveClass({ ...state, inviteCode });

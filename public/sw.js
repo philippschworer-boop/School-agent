@@ -1,6 +1,6 @@
 // Shows school reminders sent by the app, and opens the app when tapped.
 self.addEventListener("push", (event) => {
-  let data = { title: "School", body: "", url: "/" };
+  let data = { title: "LFPH Digest", body: "", url: "/" };
   try {
     data = { ...data, ...event.data.json() };
   } catch {}

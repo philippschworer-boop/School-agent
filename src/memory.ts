@@ -5,6 +5,7 @@
 
 import { topicSimilarity } from "./calendar/plan.ts";
 import { addDays, localDate } from "./dates.ts";
+import { mergeTask, mergeTasks, sameTask } from "./notes.ts";
 import type { CalendarProposal, Extraction, NeedsConfirmation, PrepItem } from "./schema.ts";
 import type { SchoolMessage } from "./types.ts";
 
@@ -44,9 +45,7 @@ const MAX_PROCESSED = 2000;
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 const samePrep = (a: PrepItem, b: PrepItem) =>
-  (a.child ?? "") === (b.child ?? "") &&
-  a.due_date === b.due_date &&
-  (norm(a.what) === norm(b.what) || topicSimilarity(a.what, b.what) >= 0.6);
+  (a.child ?? "") === (b.child ?? "") && (norm(a.what) === norm(b.what) && a.due_date === b.due_date || sameTask(a, b));
 
 const sameEvent = (a: CalendarProposal, b: CalendarProposal) =>
   (a.child ?? "") === (b.child ?? "") &&
@@ -57,11 +56,18 @@ const sameQuestion = (a: NeedsConfirmation, b: NeedsConfirmation) =>
   a.source === b.source && norm(a.quote) === norm(b.quote);
 
 /** Replaces a matching older item with the newer one, or adds it. */
-function upsert<T extends { source: string }>(list: T[], item: T, same: (a: T, b: T) => boolean, sentAt: (id: string) => string): T[] {
+function upsert<T extends { source: string }>(
+  list: T[],
+  item: T,
+  same: (a: T, b: T) => boolean,
+  sentAt: (id: string) => string,
+  merge: (newer: T, older: T) => T = (newer) => newer,
+): T[] {
   const i = list.findIndex((x) => same(x, item));
   if (i === -1) return [...list, item];
-  if (sentAt(item.source) < sentAt(list[i].source)) return list; // keep what the newer email said
-  return list.map((x, j) => (j === i ? item : x));
+  // Keep what the newer email said, with anything the older one adds (a date, a link).
+  if (sentAt(item.source) < sentAt(list[i].source)) return list.map((x, j) => (j === i ? merge(x, item) : x));
+  return list.map((x, j) => (j === i ? merge(item, x) : x));
 }
 
 /** Adds one run's (already guarded) extraction to memory. Pure: returns a new Memory. */
@@ -92,7 +98,8 @@ export function remember(memory: Memory, extraction: Extraction, messages: Schoo
       );
     }
   }
-  for (const p of extraction.prep) prep = upsert(prep, p, samePrep, sentAt);
+  for (const p of extraction.prep) prep = upsert(prep, p, samePrep, sentAt, mergeTask);
+  prep = mergeTasks(prep);
   for (const c of extraction.calendar) calendar = upsert(calendar, c, sameEvent, sentAt);
   let questions = memory.questions;
   for (const q of extraction.needs_confirmation) questions = upsert(questions, q, sameQuestion, sentAt);

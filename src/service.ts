@@ -4,7 +4,7 @@
 import type { Config } from "./config.ts";
 import { getClass, sameChild } from "./families.ts";
 import { runDigest, type DigestRecord, type RunOptions } from "./pipeline.ts";
-import { listDigestDates, loadDigest, loadMemory, loadSchoolInfo, saveDigest, saveMemory, saveSchoolInfo, type SchoolInfo } from "./store.ts";
+import { beforeChange, listDigestDates, loadDigest, loadMemory, loadSchoolInfo, saveDigest, saveMemory, saveSchoolInfo, type SchoolInfo } from "./store.ts";
 import { noSchoolOn, refreshSchoolInfo } from "./schoolsite.ts";
 import { translateToFrench, visibleTexts } from "./translate.ts";
 import { usefulNotes } from "./notes.ts";
@@ -24,6 +24,7 @@ export async function runAndSave(cfg: Config, date: string, opts: Omit<RunOption
     school = r.info;
     schoolNotes.push(...r.notes);
   }
+  beforeChange();
   const { record, memory } = await runDigest(withFamilies, date, { ...opts, memory: await loadMemory(), noSchool: noSchoolOn(school) });
   record.notes.push(...schoolNotes);
   // French for French-speaking families. Reuses earlier translations; if

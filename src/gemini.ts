@@ -9,10 +9,16 @@ import type { SchoolMessage } from "./types.ts";
 /** A text or inline-file part of a Gemini request. */
 export type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
 
-/** On the Gemini free tier. Override with GEMINI_MODEL. */
+/** Used for everything: reading emails, translating, the menu. Override with GEMINI_MODEL. */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
-/** Tried in order when a model is busy (503), rate-limited (429) or not offered to this key (404). */
-export const GEMINI_FALLBACKS = ["gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
+/**
+ * Only used after the first model failed every retry: busy (503), rate-limited (429)
+ * or not offered to this key (404). Cheapest first: 3.1 Flash-Lite $0.25/$1.50,
+ * 3 Flash Preview $0.50/$3.00, 3.5 Flash $1.50/$9.00 (3.5 Flash-Lite is $0.30/$2.50).
+ */
+export const GEMINI_FALLBACKS = ["gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash"];
+/** Waits before each retry of the first model; other models get one quick retry. */
+const FIRST_MODEL_WAITS = [2000, 10000, 30000];
 
 export class GeminiError extends Error {}
 
@@ -63,7 +69,8 @@ export async function geminiJson<T>(
   const wait = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const failures: string[] = [];
   for (const model of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    const waits = model === first ? FIRST_MODEL_WAITS : [2000];
+    for (let attempt = 0; attempt <= waits.length; attempt++) {
       try {
         const response = await client.models.generateContent({
           model,
@@ -81,7 +88,7 @@ export async function geminiJson<T>(
         if (status === undefined || !RETRYABLE.has(status)) throw e;
         failures.push(`${model}: ${status}`);
         if (status === 404) break; // not offered to this key; retrying won't help
-        if (attempt === 0) await wait(2000);
+        if (attempt < waits.length) await wait(waits[attempt]);
       }
     }
   }

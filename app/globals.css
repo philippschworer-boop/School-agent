@@ -274,3 +274,40 @@ section.hero .lunch, section.hero .holiday { margin: 6px 0 0; color: var(--hero-
 section.hero .lunch span { color: var(--hero-ink); }
 section.card.menu summary { font-weight: 650; }
 section.card.menu ul.rows { margin-top: 10px; }
+button.pill {
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; font-size: 0.8rem; font-weight: 600; box-shadow: var(--shadow);
+}
+section.hero .lunch { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.event-title details.src { vertical-align: middle; }
+details.panel .fineprint { margin: 0 0 10px; }
+ol.setup-steps { margin: 8px 0 4px; padding-left: 0; list-style: none; counter-reset: step; }
+ol.setup-steps > li { counter-increment: step; position: relative; padding: 8px 0 8px 36px; }
+ol.setup-steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: 7px; width: 24px; height: 24px; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center;
+}
+ol.setup-steps > li.done::before { content: "✓"; }
+ol.setup-steps > li.done strong { color: var(--muted); font-weight: 500; }
+ol.setup-steps p.meta { margin: 4px 0 8px; }
+ul.how { margin: 6px 0 0; padding-left: 18px; color: var(--ink); font-size: 0.92rem; line-height: 1.45; }
+ul.how li { margin: 2px 0; }
+.card.setup.done { padding-top: 12px; padding-bottom: 12px; }
+.card.setup.done .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.card.setup.done p.ok { margin: 0; }
+details.more { margin-top: 6px; } details.more > summary { color: var(--accent); font-weight: 600; font-size: 0.9rem; padding: 8px 0; }
+.about { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.about h2 { font-size: 0.95rem; margin: 0 0 8px; }
+.about ul { list-style: none; padding: 0; margin: 0 0 8px; font-size: 0.88rem; line-height: 1.45; }
+.about ul li { margin: 4px 0; }
+.about ul.does li { color: var(--ink); }
+.about ul.doesnt li { color: var(--muted); }
+.about a, main.privacy a { color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+main.privacy { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+main.privacy h1 { font-size: 1.5rem; margin: 4px 0 16px; }
+.family .usage { display: block; font-size: 0.78rem; }
+.timeline li.staff { opacity: 0.7; font-size: 0.92em; }
+section.hero .hero-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+section.hero .hero-foot .lunch { margin: 6px 0 0; padding-top: 0; border-top: 0; }
+section.hero .hero-foot .staff-note { margin: 0 0 6px; color: var(--hero-muted); font-size: 0.92rem; }
+section.hero .hero-foot .staff-note span { color: var(--hero-ink); }
